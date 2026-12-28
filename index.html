@@ -3661,5 +3661,256 @@ addEventListener('load',()=>{if(!localStorage.getItem('cotizador_v2_setup'))abri
 })();
 </script>
 
+<!-- ===== IMPORTAR COTIZACIÓN (PDF/TXT/CSV/texto pegado) — 2026-12-27 =====
+     Samo recibe cotizaciones de otros (PDF, archivo o texto) y quiere
+     pasarlas completas al Cotizador Pro sin teclear concepto por concepto.
+     - Botón "📥 Importar cotización" en la barra principal.
+     - Subir PDF/TXT/CSV o pegar el texto; se extraen cliente (Para:/Cliente:)
+       y conceptos con importe ($ al final de la línea), cantidad 1.
+     - IVA: 0 si dice "sin IVA / no incluye IVA", 16 si dice "con IVA".
+     - Muestra resumen para revisar y solo aplica al tocar "Aplicar".
+     - PDF usa pdf.js de cdnjs cargado SOLO al importar (necesita internet);
+       TXT/CSV/texto pegado funciona sin internet. -->
+<dialog id="importDialog" aria-label="Importar cotización" style="max-width:min(94vw,560px);width:560px;border:none;border-radius:14px;padding:0;box-shadow:0 18px 50px rgba(0,0,0,.45)">
+  <div style="padding:18px 18px 14px;font-family:inherit">
+    <h3 style="margin:0 0 6px">📥 Importar cotización</h3>
+    <p style="margin:0 0 12px;font-size:13.5px;opacity:.85">Sube el archivo que te enviaron (PDF, TXT o CSV) o pega aquí el texto de la cotización. Revisas lo detectado y luego tocas <strong>Aplicar</strong>.</p>
+    <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px">Archivo (PDF, TXT o CSV)</label>
+    <input type="file" id="importFile" accept=".pdf,.txt,.csv,application/pdf,text/plain,text/csv" style="width:100%;margin-bottom:12px">
+    <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px">…o pega el texto de la cotización</label>
+    <textarea id="importText" rows="7" placeholder="Para: Juan Pérez&#10;Desarmado y rearmado $5,000.00&#10;Hojalatería $6,500.00&#10;TOTAL (no incluye IVA) $11,500.00" style="width:100%;box-sizing:border-box;border-radius:10px;padding:10px;font:inherit"></textarea>
+    <div id="importResumen" style="margin-top:12px;font-size:14px"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+      <button type="button" class="btn btn-secondary" id="importAnalizar">🔍 Analizar</button>
+      <button type="button" class="btn btn-primary" id="importAplicar" disabled>✅ Aplicar a la cotización</button>
+      <button type="button" class="btn btn-secondary" id="importCerrar">✖ Cerrar</button>
+    </div>
+  </div>
+</dialog>
+<script>
+(function(){
+  'use strict';
+  var detectado=null;
+  function $(id){return document.getElementById(id);}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function dinero(n){return '$'+Number(n||0).toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2});}
+  function notif(msg,tipo){ if(typeof mostrarNotif==='function') mostrarNotif(msg,tipo||'success'); }
+
+  /* ---------- botón visible en la barra principal ---------- */
+  function inyectarBoton(){
+    var toolbar=document.querySelector('.toolbar');
+    if(!toolbar||$('btnImportarCotizacion'))return;
+    var b=document.createElement('button');
+    b.className='btn btn-secondary'; b.id='btnImportarCotizacion';
+    b.textContent='📥 Importar cotización';
+    b.onclick=function(){abrirImportar();};
+    toolbar.appendChild(b);
+  }
+  inyectarBoton();
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',inyectarBoton);
+
+  function abrirImportar(){
+    var d=$('importDialog');
+    if(d && typeof d.showModal==='function' && !d.open) d.showModal();
+    else if(d) d.setAttribute('open','');
+  }
+  window.abrirImportarCotizacion=abrirImportar;
+
+  /* ---------- análisis del texto ---------- */
+  var RE_PRECIO=/\$\s*([\d]{1,3}(?:[,\s]\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)\s*(?:MXN|pesos)?\s*$/i;
+  var RE_SOLO_PRECIO=/^\$?\s*([\d]{1,3}(?:[,\s]\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)\s*(?:MXN|pesos)?$/i;
+  var RE_IGNORAR=/^(total|subtotal|iva|descuento|anticipo|saldo|forma de pago|tiempo estimado|vigencia|fecha|no\.?\s*cotizaci|veh[ií]culo|concepto\b|importe\b|cantidad\b|precio\b|observaciones|t[eé]rminos|no incluye:|ejemplo de terminaci)/i;
+
+  function aNumero(s){ return parseFloat(String(s).replace(/[\s,]/g,''))||0; }
+  function limpiarConcepto(s){
+    return String(s||'')
+      .replace(/^\s*[-•*·]\s*/,'')
+      .replace(/^\s*\d+\s*[.)-]\s*/,'')
+      .replace(/[\s.\-–—:]+$/,'')
+      .replace(/\s+/g,' ')
+      .trim();
+  }
+  function partirCSV(linea){
+    var out=[],cur='',q=false;
+    for(var i=0;i<linea.length;i++){
+      var c=linea[i];
+      if(q){ if(c==='"'){ if(linea[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=c; }
+      else if(c==='"') q=true;
+      else if(c===','){ out.push(cur); cur=''; }
+      else cur+=c;
+    }
+    out.push(cur);
+    return out.map(function(x){return x.trim();});
+  }
+
+  function analizarTexto(texto){
+    var limpio=String(texto||'').replace(/\r\n?/g,'\n');
+    var cliente='';
+    var m=limpio.match(/(?:^|\n)\s*(?:para|cliente)\s*:\s*([^\n]+)/i);
+    if(m) cliente=m[1].trim().replace(/\s+/g,' ');
+    var iva=null;
+    if(/sin\s+iva|no\s+incluye\s+(el\s+)?iva|iva\s+no\s+incluido/i.test(limpio)) iva=0;
+    else if(/con\s+iva|incluye\s+(el\s+)?iva|m[aá]s\s+iva|\+\s*iva/i.test(limpio)) iva=16;
+
+    var conceptos=[], pendiente='';
+    limpio.split('\n').forEach(function(cruda){
+      var linea=cruda.replace(/\t+/g,' ').trim();
+      if(!linea){ return; }
+      if(/^(para|cliente)\s*:/i.test(linea)){ pendiente=''; return; }
+      var mp=linea.match(RE_PRECIO);
+      if(mp && linea.indexOf('$')>-1){
+        var concepto=limpiarConcepto(linea.slice(0,linea.lastIndexOf('$')));
+        if(RE_IGNORAR.test(concepto)){ pendiente=''; return; }
+        if(!concepto && pendiente) concepto=limpiarConcepto(pendiente);
+        if(concepto) conceptos.push({concepto:concepto,precio:aNumero(mp[1])});
+        pendiente='';
+        return;
+      }
+      var ms=linea.match(RE_SOLO_PRECIO);
+      if(ms && pendiente && !RE_IGNORAR.test(pendiente)){
+        conceptos.push({concepto:limpiarConcepto(pendiente),precio:aNumero(ms[1])});
+        pendiente='';
+        return;
+      }
+      /* CSV sin $: "Concepto,1,5000" o "Concepto,5000" */
+      if(linea.indexOf(',')>-1 && !RE_IGNORAR.test(linea)){
+        var partes=partirCSV(linea);
+        var ultimo=partes[partes.length-1].replace(/^\$/,'');
+        if(partes.length>=2 && /^\d+(?:\.\d{1,2})?$/.test(ultimo) && partes[0] && !/^\d+$/.test(partes[0])){
+          conceptos.push({concepto:limpiarConcepto(partes[0]),precio:aNumero(ultimo)});
+          pendiente='';
+          return;
+        }
+      }
+      if(RE_IGNORAR.test(linea)){ pendiente=''; return; }
+      pendiente=pendiente?pendiente+' '+linea:linea;
+      if(pendiente.length>220) pendiente=linea;
+    });
+    conceptos=conceptos.filter(function(c){return c.concepto && c.precio>0;});
+    return {cliente:cliente,conceptos:conceptos,iva:iva};
+  }
+  window.analizarCotizacionImportada=analizarTexto;
+
+  function mostrarResumen(d){
+    detectado=d;
+    var box=$('importResumen'), btn=$('importAplicar');
+    if(!d.conceptos.length){
+      box.innerHTML='<p style="color:#b45309">⚠️ No detecté conceptos con importe. Revisa que cada concepto lleve su precio con $ al final de la línea, por ejemplo: <em>Cámara $1,500.00</em></p>';
+      btn.disabled=true;
+      return;
+    }
+    var subtotal=d.conceptos.reduce(function(a,c){return a+c.precio;},0);
+    var ivaPct=(d.iva===null?16:d.iva);
+    var total=subtotal*(1+ivaPct/100);
+    var html='<p style="margin:0 0 6px">✅ Detecté <strong>'+d.conceptos.length+' concepto(s)</strong>'
+      +(d.cliente?' para <strong>'+esc(d.cliente)+'</strong>':'')
+      +' · IVA '+(d.iva===null?'no indicado (se deja el actual)':d.iva+'%')
+      +' · Total estimado <strong>'+dinero(total)+'</strong></p><ul style="margin:0;padding-left:18px;max-height:180px;overflow:auto">';
+    d.conceptos.forEach(function(c){ html+='<li>'+esc(c.concepto)+' — '+dinero(c.precio)+'</li>'; });
+    html+='</ul><p style="margin:8px 0 0;font-size:13px;opacity:.85">Al aplicar se reemplaza la tabla actual (cantidad 1 por concepto). Podrás editar todo después y guardarlo como proyecto.</p>';
+    box.innerHTML=html;
+    btn.disabled=false;
+  }
+
+  function analizarDesdeTexto(){
+    var t=$('importText').value;
+    if(!t.trim()){ $('importResumen').innerHTML='<p style="color:#b45309">⚠️ Pega el texto o sube un archivo primero.</p>'; return; }
+    mostrarResumen(analizarTexto(t));
+  }
+
+  /* ---------- PDF con pdf.js (solo al importar, necesita internet) ---------- */
+  function cargarPdfJs(){
+    if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    return new Promise(function(resolve,reject){
+      var s=document.createElement('script');
+      s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+      s.onload=function(){
+        if(window.pdfjsLib){
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          resolve(window.pdfjsLib);
+        } else reject(new Error('pdf.js no cargó'));
+      };
+      s.onerror=function(){reject(new Error('sin internet'));};
+      document.head.appendChild(s);
+    });
+  }
+  function textoDePdf(archivo){
+    return cargarPdfJs().then(function(pdfjsLib){
+      return archivo.arrayBuffer().then(function(buf){
+        return pdfjsLib.getDocument({data:buf}).promise;
+      }).then(function(pdf){
+        var paginas=[];
+        var cadena=Promise.resolve();
+        for(var p=1;p<=pdf.numPages;p++){
+          (function(num){
+            cadena=cadena.then(function(){
+              return pdf.getPage(num).then(function(page){return page.getTextContent();})
+              .then(function(tc){
+                var lineas={}, orden=[];
+                tc.items.forEach(function(it){
+                  var y=Math.round(it.transform[5]);
+                  if(!lineas[y]){lineas[y]=[];orden.push(y);}
+                  lineas[y].push(it.str);
+                });
+                orden.sort(function(a,b){return b-a;});
+                paginas.push(orden.map(function(y){return lineas[y].join(' ');}).join('\n'));
+              });
+            });
+          })(p);
+        }
+        return cadena.then(function(){return paginas.join('\n');});
+      });
+    });
+  }
+
+  function leerArchivo(archivo){
+    if(!archivo) return;
+    var box=$('importResumen');
+    var esPdf=/\.pdf$/i.test(archivo.name)||archivo.type==='application/pdf';
+    box.innerHTML='<p>⏳ Leyendo '+esc(archivo.name)+'…</p>';
+    var promesa=esPdf?textoDePdf(archivo):archivo.text();
+    promesa.then(function(texto){
+      $('importText').value=texto;
+      mostrarResumen(analizarTexto(texto));
+    }).catch(function(err){
+      box.innerHTML='<p style="color:#b45309">⚠️ No pude leer el PDF'+(esPdf?' (para PDF se necesita internet la primera vez)':'')+'. Revisa tu conexión o pega el texto de la cotización aquí abajo.</p>';
+    });
+  }
+
+  /* ---------- aplicar a la tabla ---------- */
+  function aplicar(){
+    if(!detectado||!detectado.conceptos.length) return;
+    if(detectado.cliente){
+      var cli=$('cliente'); if(cli) cli.textContent=detectado.cliente;
+      if(typeof syncClienteAceptado==='function') syncClienteAceptado();
+    }
+    var tbody=$('tbody');
+    tbody.innerHTML='';
+    detectado.conceptos.forEach(function(c){
+      if(typeof agregarFila==='function') agregarFila();
+      var row=tbody.rows[tbody.rows.length-1];
+      if(!row) return;
+      var desc=row.querySelector('td:first-child input, td:first-child textarea');
+      if(desc) desc.value=c.concepto;
+      var cant=row.querySelector('.cantidad'); if(cant) cant.value=1;
+      var prec=row.querySelector('.precio'); if(prec) prec.value=c.precio;
+      var chk=row.querySelector('.iva'); if(chk) chk.checked=true;
+    });
+    var desc0=$('descuento'); if(desc0) desc0.value=0;
+    if(detectado.iva!==null){ var ivaIn=$('iva'); if(ivaIn) ivaIn.value=detectado.iva; }
+    if(typeof calcularTotales==='function') calcularTotales();
+    var d=$('importDialog'); if(d&&d.open) d.close();
+    notif('✅ Cotización importada: '+detectado.conceptos.length+' concepto(s). Revísala y guárdala como proyecto.','success');
+  }
+
+  document.addEventListener('DOMContentLoaded',function(){});
+  var bf=$('importFile'), ba=$('importAnalizar'), bp=$('importAplicar'), bc=$('importCerrar');
+  if(bf) bf.addEventListener('change',function(){ leerArchivo(bf.files&&bf.files[0]); });
+  if(ba) ba.addEventListener('click',analizarDesdeTexto);
+  if(bp) bp.addEventListener('click',aplicar);
+  if(bc) bc.addEventListener('click',function(){ var d=$('importDialog'); if(d&&d.open)d.close(); });
+})();
+</script>
+
 </body>
 </html>
