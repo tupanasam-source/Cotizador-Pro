@@ -2986,11 +2986,16 @@ addEventListener('load',()=>{if(!localStorage.getItem('cotizador_v2_setup'))abri
 #vpBar button{padding:11px 16px;border-radius:10px;border:1px solid #cbb;cursor:pointer;font:inherit;background:#fff;color:#111}
 #vpBar #vpPdf{background:var(--primary,#8b6547);color:#fff;font-weight:700;border-color:transparent}
 #vpScroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:16px 10px 28px}
-#vpSheet{position:relative;max-width:860px;margin:0 auto;background:#fff;border-radius:6px;box-shadow:0 18px 50px rgba(0,0,0,.4);overflow:hidden}
-#vpSheet .container{margin:0;box-shadow:none}
-#vpSheet .toolbar,#vpSheet .table-actions,#vpSheet .config-panel,#vpSheet .catalog-panel,#vpSheet .templates-panel,#vpSheet .export-panel,#vpSheet .scan-panel,#vpSheet .design3d-panel,#vpSheet .notification,#vpSheet .license-banner,#vpSheet .activation-modal,#vpSheet .design-visualization,#vpSheet .logo-help,#vpSheet #autosaveStatus{display:none!important}
-#vpSheet input,#vpSheet textarea,#vpSheet select{pointer-events:none}
-#vpSheet [contenteditable]{pointer-events:none}
+#vpSheet{position:relative;max-width:860px;margin:0 auto;background:#fff;border-radius:2px;box-shadow:0 18px 50px rgba(0,0,0,.4);overflow:hidden}
+#vpSheet .container{margin:0;box-shadow:none;background:#fff;border-radius:0}
+/* Como la hoja impresa/PDF: sin controles de edición */
+#vpSheet .toolbar,#vpSheet .table-actions,#vpSheet .config-panel,#vpSheet .catalog-panel,#vpSheet .templates-panel,#vpSheet .export-panel,#vpSheet .scan-panel,#vpSheet .design3d-panel,#vpSheet .notification,#vpSheet .license-banner,#vpSheet .activation-modal,#vpSheet .design-visualization,#vpSheet .logo-help,#vpSheet #autosaveStatus,#vpSheet button,#vpSheet input,#vpSheet textarea,#vpSheet select{display:none!important}
+#vpSheet [contenteditable]{pointer-events:none;outline:none!important;background:transparent!important}
+#vpSheet .logo{cursor:default}
+#vpSheet .vp-plain{white-space:pre-wrap;word-break:break-word}
+#vpSheet td .vp-plain{display:block;padding:4px;font-size:14px}
+#vpSheet .vp-check{color:#2563eb;font-size:16px;line-height:1}
+#vpSheet .totals-row .vp-plain{margin-left:8px}
 @media print{#vpOverlay{display:none!important}}
 </style>
 <div id="vpOverlay" role="dialog" aria-modal="true" aria-label="Vista previa de la cotización">
@@ -3012,20 +3017,36 @@ addEventListener('load',()=>{if(!localStorage.getItem('cotizador_v2_setup'))abri
     var src=document.getElementById('mainContainer');
     if(!src)return;
     var clone=src.cloneNode(true);
-    clone.querySelectorAll('.toolbar,.table-actions,.config-panel,.catalog-panel,.templates-panel,.export-panel,.scan-panel,.design3d-panel,.notification,.license-banner,.activation-modal,.design-visualization,.logo-help,#autosaveStatus').forEach(function(el){el.remove()});
+    clone.querySelectorAll('.toolbar,.table-actions,.config-panel,.catalog-panel,.templates-panel,.export-panel,.scan-panel,.design3d-panel,.notification,.license-banner,.activation-modal,.design-visualization,.logo-help,#autosaveStatus,#logoText,.watermark').forEach(function(el){el.remove()});
     clone.removeAttribute('id');
     clone.querySelectorAll('[id]').forEach(function(el){el.removeAttribute('id')});
-    // copiar valores actuales (lo tecleado no viaja solo en el clon)
+    // Documento limpio como el PDF: cada campo se vuelve texto plano
+    // con su valor actual; ningún input editable queda en la hoja.
     var orig=src.querySelectorAll('input,textarea,select');
     var copia=clone.querySelectorAll('input,textarea,select');
     orig.forEach(function(el,i){
       var c=copia[i]; if(!c)return;
-      if(el.type==='checkbox'||el.type==='radio'){c.checked=el.checked;}
-      else{c.value=el.value;}
-      c.setAttribute('readonly','readonly'); c.setAttribute('tabindex','-1');
+      if(el.type==='file'||el.type==='hidden'){c.remove();return;}
+      var span=document.createElement('span');
+      span.className='vp-plain';
+      if(el.type==='checkbox'||el.type==='radio'){
+        span.className+=' vp-check';
+        span.textContent=el.checked?'☑':'☐';
+      }else if(el.tagName==='SELECT'){
+        span.textContent=el.options[el.selectedIndex]?el.options[el.selectedIndex].text:'';
+      }else{
+        span.textContent=el.value;
+      }
+      c.replaceWith(span);
     });
-    clone.querySelectorAll('[contenteditable]').forEach(function(el){el.setAttribute('contenteditable','false')});
+    clone.querySelectorAll('[contenteditable]').forEach(function(el){
+      el.removeAttribute('contenteditable');
+      el.removeAttribute('data-placeholder');
+    });
     clone.querySelectorAll('button').forEach(function(b){b.remove()});
+    clone.querySelectorAll('[onclick],[oninput],[onchange]').forEach(function(el){
+      el.removeAttribute('onclick');el.removeAttribute('oninput');el.removeAttribute('onchange');
+    });
     sheet.innerHTML='';
     sheet.appendChild(clone);
     // marca de agua dentro de la hoja, como en el PDF
