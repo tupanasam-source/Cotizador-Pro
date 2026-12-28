@@ -2825,5 +2825,128 @@ addEventListener('load',()=>{const n=(els('nombre')[0]?.textContent||'').trim();
   else setTimeout(aplicar, 50);
 })();
 </script>
+<script>
+/* ============================================================
+   COTIZADOR PRO — CORRECCIÓN CAMPOS CLIENTE (2026-12-27)
+   Reporte de Samo: al tocar "Juan Pérez" / "Nombre del
+   Cliente" lo escrito se agregaba al final, y al borrar todo
+   el texto de ejemplo reaparecía (era texto real guardado
+   por el autoguardado, no un placeholder).
+   Cambios mínimos, sin tocar funciones originales:
+   1) Al enfocar/tocar un campo del bloque cliente, se
+      selecciona todo su contenido: al escribir se reemplaza.
+      (Solo la primera vez por campo; después se puede
+      editar en medio del texto sin que se seleccione solo.)
+   2) El texto de ejemplo se trata como vacío: se muestra
+      como placeholder visual (CSS :empty) y NO se guarda ni
+      se restaura como dato real en el autoguardado.
+   3) El dictado por voz no se toca: sigue escribiendo el
+      nombre con textContent como antes.
+   ============================================================ */
+(function(){
+  var PLACEHOLDERS = {
+    cliente: 'Nombre del Cliente',
+    clienteAceptado: 'Nombre del Cliente',
+    clienteDireccion: 'Dirección del cliente',
+    clienteContacto: 'Teléfono / Email',
+    atendidoPor: 'Nombre'
+  };
+  var editado = {}; // campos ya editados a mano en esta sesión
+
+  function esPlaceholder(el){
+    return el && PLACEHOLDERS[el.id] &&
+      el.textContent.trim() === PLACEHOLDERS[el.id];
+  }
+  function limpiarSiPlaceholder(el){
+    if(esPlaceholder(el)) el.innerHTML = '';
+  }
+  function preparar(el){
+    if(!el || !PLACEHOLDERS[el.id]) return;
+    el.setAttribute('data-placeholder', PLACEHOLDERS[el.id]);
+    limpiarSiPlaceholder(el);
+  }
+  Object.keys(PLACEHOLDERS).forEach(function(id){
+    preparar(document.getElementById(id));
+  });
+
+  // Placeholder visual cuando el campo está vacío (no es texto real)
+  var estilo = document.createElement('style');
+  estilo.textContent =
+    '[data-placeholder]:empty:before{content:attr(data-placeholder);' +
+    'opacity:.55;pointer-events:none}';
+  document.head.appendChild(estilo);
+
+  // 1) Tocar/enfocar selecciona todo (primera vez por campo)
+  document.addEventListener('focusin', function(e){
+    var el = e.target;
+    if(!el || !PLACEHOLDERS[el.id]) return;
+    limpiarSiPlaceholder(el);
+    if(editado[el.id] || !el.textContent.trim()) return;
+    requestAnimationFrame(function(){
+      try{
+        var rango = document.createRange();
+        rango.selectNodeContents(el);
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(rango);
+      }catch(err){}
+    });
+  });
+  document.addEventListener('input', function(e){
+    var el = e.target;
+    if(el && PLACEHOLDERS[el.id]){
+      editado[el.id] = true;
+      // Al borrar todo, el navegador deja un <br>: se quita para
+      // que el campo quede vacío de verdad y se vea el placeholder.
+      if(!el.textContent.trim() && el.innerHTML) el.innerHTML = '';
+    }
+  });
+  document.addEventListener('focusout', function(e){
+    var el = e.target;
+    if(el && PLACEHOLDERS[el.id] && !el.textContent.trim()) el.innerHTML = '';
+  });
+
+  // 2) El placeholder no se guarda ni se restaura como dato real
+  if(typeof window.syncClienteAceptado === 'function'){
+    window.syncClienteAceptado = function(){
+      var c = document.getElementById('cliente');
+      var a = document.getElementById('clienteAceptado');
+      if(c && a) a.textContent =
+        esPlaceholder(c) ? '' : c.textContent.trim();
+      if(a) preparar(a);
+    };
+  }
+  if(typeof window.captureQuoteForm === 'function'){
+    var captureOriginal = window.captureQuoteForm;
+    window.captureQuoteForm = function(){
+      var data = captureOriginal();
+      (data.fields || []).forEach(function(f){
+        if(f.key && f.key.indexOf('id:') === 0){
+          var id = f.key.slice(3);
+          if(PLACEHOLDERS[id] && typeof f.html === 'string'){
+            var texto = f.html.replace(/<[^>]*>/g, '').trim();
+            if(texto === PLACEHOLDERS[id] || texto === '') f.html = '';
+          }
+        }
+      });
+      return data;
+    };
+  }
+  // Tras restaurar el autoguardado (y tras el pre-llenado por
+  // enlace), cualquier placeholder guardado por versiones
+  // anteriores se limpia: queda vacío con placeholder visual.
+  function limpiarTodos(){
+    Object.keys(PLACEHOLDERS).forEach(function(id){
+      preparar(document.getElementById(id));
+    });
+    if(typeof window.syncClienteAceptado === 'function')
+      window.syncClienteAceptado();
+  }
+  document.addEventListener('DOMContentLoaded', function(){
+    limpiarTodos();
+    setTimeout(limpiarTodos, 150);
+  });
+})();
+</script>
 </body>
 </html>
