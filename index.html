@@ -317,7 +317,8 @@
   <!-- SCAN PANEL -->
   <div class="scan-panel" id="scanPanel">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
-      <h3>📱 Digitalización Inteligente</h3>
+      <h3>📱 Digitalización Inteligente <span style="background:#f59e0b;color:#111;font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;vertical-align:middle">EN PRUEBA</span></h3>
+      <p style="width:100%;background:#fff7e6;border:1px solid #f59e0b;color:#7a5200;border-radius:8px;padding:8px 10px;font-size:13px">⚠️ Función en prueba: la lectura por cámara/archivo todavía es una <strong>simulación</strong> y los datos que muestra son <strong>de ejemplo</strong>, no salen de tu documento. Revísalos y corrígelos antes de aplicarlos.</p>
       <button class="btn btn-secondary" onclick="toggleScanPanel()">❌</button>
     </div>
     
@@ -325,7 +326,7 @@
       <div class="scan-method" onclick="startCameraScan()">
         <div class="scan-icon">📷</div>
         <div class="scan-info">
-          <h4>Escaneo por Cámara</h4>
+          <h4>Escaneo por Cámara <span style="background:#f59e0b;color:#111;font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px">EN PRUEBA</span></h4>
           <p>Captura en tiempo real con tu dispositivo</p>
         </div>
       </div>
@@ -333,7 +334,7 @@
       <div class="scan-method" onclick="openFileScanner()">
         <div class="scan-icon">📄</div>
         <div class="scan-info">
-          <h4>Subir Imagen/PDF</h4>
+          <h4>Subir Imagen/PDF <span style="background:#f59e0b;color:#111;font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px">EN PRUEBA</span></h4>
           <p>Desde archivos existentes</p>
         </div>
       </div>
@@ -354,7 +355,7 @@
     </div>
     
     <div class="scan-results" id="scanResults" style="display:none;">
-      <h4>📊 Datos Detectados</h4>
+      <h4>📊 Datos Detectados <span style="background:#f59e0b;color:#111;font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px">EN PRUEBA — datos de ejemplo</span></h4>
       <div class="detected-fields" id="detectedFields"></div>
       <button class="btn btn-success" onclick="applyScannedData()" style="width:100%; margin-top:15px;">✅ Aplicar a Cotización</button>
     </div>
@@ -554,11 +555,12 @@
       <div class="meta">
         <div class="toolbar">
           <button class="btn btn-secondary" id="editBtn" onclick="toggleEditMode()">✏️ Editar</button>
+          <button class="btn btn-secondary" id="btnVistaPrevia" onclick="abrirVistaPrevia()">👁️ Vista previa</button>
           <button class="btn btn-primary" onclick="window.print()">🖨️ PDF</button>
           <button class="btn btn-secondary" onclick="guardar()">💾 Guardar</button>
           <button class="btn btn-secondary" onclick="toggleExport()">📤 Exportar</button>
           <button class="btn btn-secondary" onclick="abrirNegocio()">🏪 Mi negocio</button>
-          <button class="btn btn-secondary" onclick="toggleScanPanel()">📱 Digitalizar</button>
+          <button class="btn btn-secondary" onclick="toggleScanPanel()">📱 Digitalizar (en prueba)</button>
           <button class="btn btn-secondary" onclick="toggleDesign3dPanel()">🎨 Diseño 3D</button>
           <button class="btn btn-secondary" onclick="toggleTemplates()">🎨 Plantillas</button>
         </div>
@@ -1687,53 +1689,74 @@ function applyScannedData() {
 let recognition = null;
 let isListening = false;
 
-function startVoiceInput() {
-  if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
-    mostrarNotif('❌ El reconocimiento de voz no está disponible en tu navegador', 'warning');
+/* CORRECCIÓN VOZ 2026-12-27: pedir permiso de micrófono con getUserMedia
+   antes de SpeechRecognition (en Chrome Android, sin ese paso el
+   reconocimiento fallaba con error genérico sin pedir permiso), y
+   mensajes claros en español según el tipo de error, con alternativa
+   de dictado del teclado. La función no se quita. */
+async function startVoiceInput() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    mostrarNotif('🎤 Tu navegador no trae dictado por voz. Alternativa: toca un campo, abre el teclado y usa su micrófono 🎤 para dictar.', 'warning');
     return;
   }
-  
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  recognition = new SpeechRecognition();
+  if (!window.isSecureContext) {
+    mostrarNotif('🎤 El dictado necesita conexión segura (https). Alternativa: usa el micrófono 🎤 de tu teclado en cualquier campo.', 'warning');
+    return;
+  }
+  // 1) Pedir permiso de micrófono explícito (esto muestra el aviso del sistema)
+  let stream = null;
+  try {
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    }
+  } catch (err) {
+    mostrarNotif('🎤 No se dio permiso al micrófono. Actívalo en el candado 🔒 de la barra de direcciones, o dicta con el micrófono 🎤 de tu teclado.', 'warning');
+    return;
+  }
+  // 2) Ya con permiso, iniciar reconocimiento
+  try { recognition = new SR(); } catch (e) {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    mostrarNotif('🎤 No se pudo iniciar el dictado. Alternativa: usa el micrófono 🎤 de tu teclado.', 'warning');
+    return;
+  }
   recognition.continuous = false;
   recognition.interimResults = true;
   recognition.lang = 'es-MX';
-  
+  recognition.maxAlternatives = 1;
+  const liberarMic = () => { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } };
   recognition.onstart = function() {
     isListening = true;
-    document.getElementById('voiceRecording').style.display = 'flex';
+    const vr = document.getElementById('voiceRecording');
+    if (vr) vr.style.display = 'flex';
     mostrarNotif('🎤️ Escuchando... Habla ahora', 'info');
   };
-  
   recognition.onresult = function(event) {
     let finalTranscript = '';
-    let interimTranscript = '';
-    
     for (let i = event.resultIndex; i < event.results.length; i++) {
-      const transcript = event.results[i][0].transcript;
-      if (event.results[i].isFinal) {
-        finalTranscript += transcript;
-      } else {
-        interimTranscript += transcript;
-      }
+      if (event.results[i].isFinal) finalTranscript += event.results[i][0].transcript;
     }
-    
-    if (finalTranscript) {
-      processVoiceCommand(finalTranscript);
-    }
+    if (finalTranscript) processVoiceCommand(finalTranscript);
   };
-  
   recognition.onerror = function(event) {
     console.error('Error en reconocimiento de voz:', event.error);
-    stopVoiceRecording();
-    mostrarNotif('❌ Error en el reconocimiento de voz', 'warning');
+    liberarMic(); stopVoiceRecording();
+    const msgs = {
+      'not-allowed': '🎤 Permiso de micrófono denegado. Actívalo en el candado 🔒 de la barra de direcciones y vuelve a tocar Dictar.',
+      'service-not-allowed': '🎤 El navegador bloqueó el servicio de voz. Alternativa: dicta con el micrófono 🎤 de tu teclado.',
+      'no-speech': '🎤 No se escuchó nada. Toca Dictar y habla cerca del micrófono.',
+      'audio-capture': '🎤 No se encontró micrófono disponible. Revisa que ninguna otra app lo esté usando.',
+      'network': '🎤 El dictado necesita internet y no hubo conexión. Revisa tu red o dicta con el teclado.',
+      'aborted': '🎤 Dictado cancelado.',
+      'language-not-supported': '🎤 Idioma no soportado por el dictado de este navegador. Alternativa: micrófono 🎤 del teclado.'
+    };
+    mostrarNotif(msgs[event.error] || ('🎤 Error de dictado (' + event.error + '). Alternativa: micrófono 🎤 de tu teclado.'), 'warning');
   };
-  
-  recognition.onend = function() {
-    stopVoiceRecording();
-  };
-  
-  recognition.start();
+  recognition.onend = function() { liberarMic(); stopVoiceRecording(); };
+  try { recognition.start(); } catch (e) {
+    liberarMic();
+    mostrarNotif('🎤 No se pudo iniciar el dictado. Espera un segundo y vuelve a tocar Dictar.', 'warning');
+  }
 }
 
 function startVoiceInputForTable() {
@@ -2950,6 +2973,72 @@ addEventListener('load',()=>{if(!localStorage.getItem('cotizador_v2_setup'))abri
     limpiarTodos();
     setTimeout(limpiarTodos, 150);
   });
+})();
+</script>
+
+<!-- ===== VISTA PREVIA 2026-12-27: ver la cotización como quedaría completa, sin descargar ===== -->
+<style>
+#vpOverlay{position:fixed;inset:0;z-index:10020;background:rgba(2,6,23,.62);display:none;flex-direction:column}
+#vpOverlay.open{display:flex}
+#vpBar{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;background:#1f2937;color:#fff;flex-wrap:wrap}
+#vpBar strong{font-size:16px}
+#vpBar .vp-actions{display:flex;gap:10px;flex-wrap:wrap}
+#vpBar button{padding:11px 16px;border-radius:10px;border:1px solid #cbb;cursor:pointer;font:inherit;background:#fff;color:#111}
+#vpBar #vpPdf{background:var(--primary,#8b6547);color:#fff;font-weight:700;border-color:transparent}
+#vpScroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:16px 10px 28px}
+#vpSheet{position:relative;max-width:860px;margin:0 auto;background:#fff;border-radius:6px;box-shadow:0 18px 50px rgba(0,0,0,.4);overflow:hidden}
+#vpSheet .container{margin:0;box-shadow:none}
+#vpSheet .toolbar,#vpSheet .table-actions,#vpSheet .config-panel,#vpSheet .catalog-panel,#vpSheet .templates-panel,#vpSheet .export-panel,#vpSheet .scan-panel,#vpSheet .design3d-panel,#vpSheet .notification,#vpSheet .license-banner,#vpSheet .activation-modal,#vpSheet .design-visualization,#vpSheet .logo-help,#vpSheet #autosaveStatus{display:none!important}
+#vpSheet input,#vpSheet textarea,#vpSheet select{pointer-events:none}
+#vpSheet [contenteditable]{pointer-events:none}
+@media print{#vpOverlay{display:none!important}}
+</style>
+<div id="vpOverlay" role="dialog" aria-modal="true" aria-label="Vista previa de la cotización">
+  <div id="vpBar">
+    <strong>👁️ Vista previa — así quedaría tu cotización</strong>
+    <div class="vp-actions">
+      <button type="button" id="vpPdf">🖨️ Descargar PDF</button>
+      <button type="button" id="vpCerrar">✖ Cerrar</button>
+    </div>
+  </div>
+  <div id="vpScroll"><div id="vpSheet"></div></div>
+</div>
+<script>
+(function(){
+  var overlay=document.getElementById('vpOverlay');
+  var sheet=document.getElementById('vpSheet');
+  window.abrirVistaPrevia=function(){
+    if(typeof calcularTotales==='function')calcularTotales();
+    var src=document.getElementById('mainContainer');
+    if(!src)return;
+    var clone=src.cloneNode(true);
+    clone.querySelectorAll('.toolbar,.table-actions,.config-panel,.catalog-panel,.templates-panel,.export-panel,.scan-panel,.design3d-panel,.notification,.license-banner,.activation-modal,.design-visualization,.logo-help,#autosaveStatus').forEach(function(el){el.remove()});
+    clone.removeAttribute('id');
+    clone.querySelectorAll('[id]').forEach(function(el){el.removeAttribute('id')});
+    // copiar valores actuales (lo tecleado no viaja solo en el clon)
+    var orig=src.querySelectorAll('input,textarea,select');
+    var copia=clone.querySelectorAll('input,textarea,select');
+    orig.forEach(function(el,i){
+      var c=copia[i]; if(!c)return;
+      if(el.type==='checkbox'||el.type==='radio'){c.checked=el.checked;}
+      else{c.value=el.value;}
+      c.setAttribute('readonly','readonly'); c.setAttribute('tabindex','-1');
+    });
+    clone.querySelectorAll('[contenteditable]').forEach(function(el){el.setAttribute('contenteditable','false')});
+    clone.querySelectorAll('button').forEach(function(b){b.remove()});
+    sheet.innerHTML='';
+    sheet.appendChild(clone);
+    // marca de agua dentro de la hoja, como en el PDF
+    var wm=document.getElementById('wmLayer');
+    if(wm&&wm.innerHTML){var w=wm.cloneNode(true);w.removeAttribute('id');w.style.position='absolute';sheet.appendChild(w);}
+    overlay.classList.add('open');
+    document.getElementById('vpScroll').scrollTop=0;
+  };
+  function cerrar(){overlay.classList.remove('open');sheet.innerHTML='';}
+  document.getElementById('vpCerrar').addEventListener('click',cerrar);
+  overlay.addEventListener('click',function(e){if(e.target===overlay||e.target.id==='vpScroll')cerrar();});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&overlay.classList.contains('open'))cerrar();});
+  document.getElementById('vpPdf').addEventListener('click',function(){cerrar();window.print();});
 })();
 </script>
 </body>
