@@ -2611,12 +2611,14 @@ document.addEventListener('keydown',(e)=>{
 <script>
 (()=>{const d=document.getElementById('biz'),$=id=>document.getElementById(id),inp=d.querySelectorAll('[data-f]'),els=k=>document.querySelectorAll('[data-biz="'+k+'"]');
 window.abrirNegocio=()=>{inp.forEach(i=>{const t=els(i.dataset.f)[0]?.textContent.trim()||'';const v=/^(Nombre de tu|A qué se|Tu )/.test(t)?'':t;i.value=v;if(i.tagName==='SELECT'&&v&&i.value!==v)i.value='Otro'});if(!d.open)d.showModal()};
-const done=(save)=>{if(save){try{localStorage.setItem('cotizador_v2_setup','1')}catch(e){}}d.close()};
+/* CORRECCIÓN 2026-12-27: "Cerrar" también marca el setup como visto (cotizador_v2_setup) para que el Kit no reaparezca ni bloquee la edición; se puede reabrir luego desde el botón "Mi negocio". */
+const done=(save)=>{try{localStorage.setItem('cotizador_v2_setup','1')}catch(e){}d.close()};
 $('bOk').onclick=()=>{inp.forEach(i=>{const v=i.value.trim();if(v)els(i.dataset.f).forEach(e=>{e.textContent=v;e.dispatchEvent(new Event('input',{bubbles:true}))})});done(true)};
 $('bX').onclick=()=>done(false);$('bLogo').onclick=()=>$('logoInput').click();
 $('bExp').onclick=()=>{const o={};Object.keys(localStorage).filter(k=>k.startsWith('cotizador_')).forEach(k=>o[k]=localStorage.getItem(k));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download='respaldo_cotizador.json';a.click()};
 $('bImp').onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].text()),k=Object.keys(o).filter(k=>k.startsWith('cotizador_'));if(!k.length)throw 0;k.forEach(x=>localStorage.setItem(x,o[x]));Storage.prototype.setItem=()=>{};location.reload()}catch(x){alert('Ese archivo no es un respaldo del cotizador.')}};
-addEventListener('load',()=>{const n=(els('nombre')[0]?.textContent||'').trim();if(!localStorage.getItem('cotizador_v2_setup')||!n||/^Nombre de tu/.test(n))abrirNegocio()});})();
+/* CORRECCIÓN 2026-12-27: el Kit solo se abre solo si el setup nunca se vio; si se cerró (aunque el nombre siga vacío) no reabre en cada carga. */
+addEventListener('load',()=>{if(!localStorage.getItem('cotizador_v2_setup'))abrirNegocio()});})();
 </script>
 
 <!-- ===== v2.1.3: botón flotante funcional + editor de marca de agua ===== -->
@@ -2818,7 +2820,9 @@ addEventListener('load',()=>{const n=(els('nombre')[0]?.textContent||'').trim();
       });
     }
     if(typeof calcularTotales === 'function') calcularTotales();
-    document.dispatchEvent(new Event('input', {bubbles:true}));
+    // CORRECCIÓN 2026-12-27: despachar desde un elemento (body), no desde document,
+    // porque los listeners usan e.target.matches(...) y document no tiene matches().
+    (document.body || document.documentElement).dispatchEvent(new Event('input', {bubbles:true}));
   }
   if(document.readyState === 'loading')
     document.addEventListener('DOMContentLoaded', function(){ setTimeout(aplicar, 50); });
