@@ -323,7 +323,7 @@
     </div>
     
     <div class="scan-options">
-      <div class="scan-method" onclick="startCameraScan()">
+      <div class="scan-method" onclick="startCameraScan()" style="display:none" aria-hidden="true">
         <div class="scan-icon">📷</div>
         <div class="scan-info">
           <h4>Escaneo por Cámara <span style="background:#f59e0b;color:#111;font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px">EN PRUEBA</span></h4>
@@ -331,7 +331,7 @@
         </div>
       </div>
       
-      <div class="scan-method" onclick="openFileScanner()">
+      <div class="scan-method" onclick="openFileScanner()" style="display:none" aria-hidden="true">
         <div class="scan-icon">📄</div>
         <div class="scan-info">
           <h4>Subir Imagen/PDF <span style="background:#f59e0b;color:#111;font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px">EN PRUEBA</span></h4>
@@ -1644,7 +1644,7 @@ function processScannedImage(data) {
 }
 
 function applyScannedData() {
-  const cliente = document.getElementById('scannedCliente').value;
+  const _sc=document.getElementById('scannedCliente'); const cliente = _sc ? _sc.value : '';
   if (cliente) {
     document.getElementById('cliente').textContent = cliente;
   }
@@ -1653,15 +1653,19 @@ function applyScannedData() {
   const scannedProducts = document.querySelectorAll('#detectedFields .detected-field');
   scannedProducts.forEach((field, index) => {
     if (index > 0) { // Saltar el campo de cliente
-      const concepto = field.querySelector('input[type="text"]').value;
-      const cantidad = field.querySelector('input[type="number"]:first-child').value;
-      const precio = field.querySelector('input[type="number"]:last-child').value;
-      const iva = field.querySelector('input[type="checkbox"]').checked;
+      const _txt=field.querySelector('input[type="text"]');
+      const _nums=field.querySelectorAll('input[type="number"]');
+      const _chk=field.querySelector('input[type="checkbox"]');
+      const concepto = _txt ? _txt.value : '';
+      const cantidad = _nums[0] ? _nums[0].value : '';
+      const precio = _nums[1] ? _nums[1].value : '';
+      const iva = _chk ? _chk.checked : false;
       
       if (concepto && cantidad && precio) {
         if (index === 1) {
           // Actualizar primera fila existente
-          const firstRow = document.querySelector('#tbody tr:first-child');
+          let firstRow = document.querySelector('#tbody tr:first-child');
+          if (!firstRow) { agregarFila(); firstRow = document.querySelector('#tbody tr:last-child'); }
           firstRow.querySelector('input[type="text"]').value = concepto;
           firstRow.querySelector('.cantidad').value = cantidad;
           firstRow.querySelector('.precio').value = precio;
@@ -2176,26 +2180,24 @@ function exportar(format) {
 }
 
 function generarCSV(data) {
+  const esc = v => '"' + String(v==null?'':v).replace(/"/g,'""').replace(/\r?\n/g,' ') + '"';
+  const num = v => { const n = parseFloat(String(v==null?'':v).replace(/[$,%\s]/g,'')); return isNaN(n) ? 0 : n; };
   let csv = 'COTIZACIÓN,CLIENTE,FECHA,FOLIO\n';
-  csv += `"${data.cotizacion.folio}","${data.cotizacion.cliente}","${data.cotizacion.fecha}","${data.cotizacion.folio}"\n\n`;
+  csv += [data.cotizacion.folio,data.cotizacion.cliente,data.cotizacion.fecha,data.cotizacion.folio].map(esc).join(',') + '\n\n';
   csv += 'PRODUCTOS\n';
   csv += 'Concepto,Cantidad,Precio Unitario,IVA,Total\n';
-  
   data.cotizacion.productos.forEach(p => {
-    const total = p.cantidad * p.precio;
-    csv += `"${p.concepto}",${p.cantidad},${p.precio},"${p.iva?'Sí':'No'}",${total}\n`;
+    const cant=num(p.cantidad), prec=num(p.precio), total=cant*prec;
+    csv += [esc(p.concepto),cant,prec.toFixed(2),esc(p.iva?'Sí':'No'),total.toFixed(2)].join(',') + '\n';
   });
-  
-  csv += `\nRESUMEN\n`;
-  csv += `Subtotal Gravado,${data.cotizacion.subtotalGravado}\n`;
-  csv += `Subtotal Exento,${data.cotizacion.subtotalExento}\n`;
-  csv += `Descuento,${data.cotizacion.descuento}\n`;
-  csv += `IVA,${data.cotizacion.iva}\n`;
-  csv += `TOTAL,${data.cotizacion.total}\n`;
-  
+  csv += '\nRESUMEN\n';
+  csv += 'Subtotal Gravado,' + num(data.cotizacion.subtotalGravado).toFixed(2) + '\n';
+  csv += 'Subtotal Exento,' + num(data.cotizacion.subtotalExento).toFixed(2) + '\n';
+  csv += 'Descuento,' + esc(data.cotizacion.descuento) + '\n';
+  csv += 'IVA,' + esc(data.cotizacion.iva) + '\n';
+  csv += 'TOTAL,' + num(data.cotizacion.total).toFixed(2) + '\n';
   return csv;
 }
-
 function generarTXT(data) {
   let txt = '='.repeat(50) + '\n';
   txt += `COTIZACIÓN: ${data.cotizacion.folio}\n`;
