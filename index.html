@@ -639,7 +639,7 @@
       <button class="btn btn-secondary" onclick="toggleCatalog()">📦 Catálogo</button>
       <button class="btn btn-secondary" onclick="startVoiceInputForTable()">🎤️ Dictar Productos</button>
     </div>
-    <div style="font-size:12.5px;color:var(--muted);margin-top:6px">🎤 Puedes decir: «agrega una cámara» · «agrega 2 cámaras a 1500» · «cliente María López» · o toca un campo y dicta el texto para ese campo.</div>
+    <div style="font-size:12.5px;color:var(--muted);margin-top:6px">🎤 Puedes decir: «agrego una fila» · «agrega 2 cámaras a 1500» · «cliente María López» · o toca un campo y dicta el texto para ese campo.</div>
 
     <div class="totals-section">
       <div class="totals-box">
@@ -1733,12 +1733,15 @@ async function startVoiceInput() {
     if (vr) vr.style.display = 'flex';
     mostrarNotif('🎤️ Escuchando... Habla ahora', 'info');
   };
+  let parcialVoz = '', procesadoVoz = false;
   recognition.onresult = function(event) {
-    let finalTranscript = '';
-    for (let i = event.resultIndex; i < event.results.length; i++) {
+    let finalTranscript = '', interimTranscript = '';
+    for (let i = 0; i < event.results.length; i++) {
       if (event.results[i].isFinal) finalTranscript += event.results[i][0].transcript;
+      else interimTranscript += event.results[i][0].transcript;
     }
-    if (finalTranscript) processVoiceCommand(finalTranscript, campoDestinoVoz);
+    if (interimTranscript) { parcialVoz = interimTranscript; mostrarEscuchadoVoz(interimTranscript, true); }
+    if (finalTranscript && !procesadoVoz) { procesadoVoz = true; processVoiceCommand(finalTranscript, campoDestinoVoz); }
   };
   recognition.onerror = function(event) {
     console.error('Error en reconocimiento de voz:', event.error);
@@ -1754,7 +1757,11 @@ async function startVoiceInput() {
     };
     mostrarNotif(msgs[event.error] || ('🎤 Error de dictado (' + event.error + '). Alternativa: micrófono 🎤 de tu teclado.'), 'warning');
   };
-  recognition.onend = function() { liberarMic(); stopVoiceRecording(); };
+  recognition.onend = function() {
+    liberarMic(); stopVoiceRecording();
+    // Si el navegador solo entregó texto parcial (pasa en algunos Android), usarlo igual
+    if (!procesadoVoz && parcialVoz.trim()) { procesadoVoz = true; processVoiceCommand(parcialVoz, campoDestinoVoz); }
+  };
   try { recognition.start(); } catch (e) {
     liberarMic();
     mostrarNotif('🎤 No se pudo iniciar el dictado. Espera un segundo y vuelve a tocar Dictar.', 'warning');
@@ -1831,10 +1838,24 @@ function parsearAgregarVoz(transcript){
   // quitar "por favor" inicial/final
   if (norm()[0]==='por' && norm()[1]==='favor') tokens.splice(0,2);
   if (norm().slice(-2).join(' ')==='por favor') tokens.splice(-2,2);
-  const verbos = ['agrega','agregar','anade','anadir','pon','poner','mete','incluye','incluir'];
-  if (!verbos.includes(norm()[0])) return null;
+  // «quiero agregar…», «voy a agregar…», «necesito agregar…»
+  if (['quiero','quisiera','necesito','voy'].includes(norm()[0])){
+    tokens.shift();
+    if (norm()[0]==='a') tokens.shift();
+  }
+  const verbos = ['agrega','agregar','agrego','agregando','anade','anadir','anado','pon','poner','pongo','mete','meto','incluye','incluir','incluyo','crea','crear','creo'];
+  if (!verbos.includes(norm()[0])){
+    // frases sin verbo: «fila nueva», «nuevo producto», «producto nuevo», «otra fila»
+    const frase = norm().join(' ');
+    if (/^(una |otra |nueva )?fila( nueva)?$/.test(frase) || /^(un )?(nuevo producto|producto nuevo|nuevo renglon|renglon nuevo|nuevo concepto)$/.test(frase))
+      return { nombre:'', cantidad:null, precio:null, filaVacia:true };
+    return null;
+  }
   tokens.shift();
   if (norm()[0]==='por' && norm()[1]==='favor') tokens.splice(0,2);
+  // «agrego un producto nuevo» / «agrego una fila»: fila vacía, sin nombre
+  if (/^(un |una |otra )?(producto nuevo|nuevo producto|fila|fila nueva|nueva fila|renglon|concepto|concepto nuevo)$/.test(norm().join(' ')))
+    return { nombre:'', cantidad:null, precio:null, filaVacia:true };
   // "agrega producto cámara..." -> fuera "producto" si sigue un nombre
   if (norm()[0]==='producto' && tokens.length>1 && !['cantidad','precio'].includes(norm()[1])) tokens.shift();
 
@@ -1891,7 +1912,9 @@ function parsearAgregarVoz(transcript){
   if (['el','la','los','las','un','una','unos','unas'].includes(norm()[0])) tokens.shift();
   if (norm()[0]==='producto' && tokens.length>1) tokens.shift();
   const nombre = tokens.join(' ').trim();
-  if (!nombre) return { nombre:'', cantidad, precio };
+  const nombreNorm = sinAcentosVoz(nombre);
+  if (!nombre || ['fila','producto','producto nuevo','nuevo producto','fila nueva','nueva fila','renglon','concepto','concepto nuevo','nuevo concepto'].includes(nombreNorm))
+    return { nombre:'', cantidad, precio, filaVacia:true };
   return { nombre: nombre.charAt(0).toUpperCase() + nombre.slice(1), cantidad, precio };
 }
 function agregarProductoVoz(datos){
@@ -1949,7 +1972,7 @@ function escribirEnCampoVoz(campo, texto){
     campo.value = v;
   } else {
     const actual = campo.value || '';
-    const esEjemplo = actual.trim()==='Agrega aquí el equipo, material o servicio';
+    const esEjemplo = ['Agrega aquí el equipo, material o servicio','Descripción','Descripcion'].includes(actual.trim());
     const ini = campo.selectionStart, fin = campo.selectionEnd;
     if (esEjemplo || !actual.trim()){
       campo.value = limpio;
@@ -1965,13 +1988,47 @@ function escribirEnCampoVoz(campo, texto){
   campo.dispatchEvent(new Event('input', {bubbles:true}));
   campo.dispatchEvent(new Event('change', {bubbles:true}));
   if (campo.id==='cliente' && typeof syncClienteAceptado==='function') syncClienteAceptado();
+  ultimoCampoVoz = campo;
+  try { campo.focus(); } catch(e){}
   calcularTotales();
   mostrarNotif('✅ Escribí: «'+limpio+'»', 'success');
   return true;
 }
+/* Mensaje visible de lo que captó el micrófono, para que Samo vea si escuchó */
+function mostrarEscuchadoVoz(texto, parcial){
+  let el = document.getElementById('vozEscuchado');
+  if (!el){
+    el = document.createElement('div');
+    el.id = 'vozEscuchado';
+    el.style.cssText = 'position:fixed;left:12px;right:12px;bottom:86px;z-index:99999;background:#123;color:#fff;padding:12px 14px;border-radius:12px;font-size:16px;box-shadow:0 4px 18px rgba(0,0,0,.45);text-align:center';
+    document.body.appendChild(el);
+  }
+  el.textContent = (parcial ? '🎤 Escuchando: «' : '🎤 Escuché: «') + texto + '»';
+  el.style.display = 'block';
+  clearTimeout(el._t);
+  el._t = setTimeout(()=>{ el.style.display='none'; }, parcial ? 4000 : 7000);
+}
+function agregarFilaVaciaVoz(){
+  let row = Array.from(document.querySelectorAll('#tbody tr')).find(tr=>{
+    const c = tr.querySelector('input[type="text"]');
+    const txt = (c ? c.value : '').trim();
+    return !txt || txt==='Agrega aquí el equipo, material o servicio' || txt==='Descripción';
+  });
+  if (!row){ agregarFila(); row = document.querySelector('#tbody tr:last-child'); }
+  const campo = row.querySelector('input[type="text"]');
+  if (campo){
+    ultimoCampoVoz = campo;
+    campo.focus();
+    try { campo.setSelectionRange(0, campo.value.length); } catch(e){}
+    campo.scrollIntoView({behavior:'smooth', block:'center'});
+  }
+  calcularTotales();
+  mostrarNotif('✅ Fila nueva lista. Toca Dictar y di el producto, ej. «celular Samsung», o escríbelo.', 'success');
+}
 function processVoiceCommand(transcript, campoDestino) {
   const texto = String(transcript||'').trim();
   if (!texto) return;
+  mostrarEscuchadoVoz(texto, false);
   const norm = sinAcentosVoz(texto);
 
   if (/^(nueva cotizacion|reiniciar)\b/.test(norm)) {
@@ -2004,10 +2061,7 @@ function processVoiceCommand(transcript, campoDestino) {
   }
   const datos = parsearAgregarVoz(texto);
   if (datos) {
-    if (!datos.nombre) {
-      mostrarNotif('🎤 ¿Qué agrego? Di por ejemplo «agrega una cámara» o «agrega 2 cámaras a 1500».', 'info');
-      return;
-    }
+    if (!datos.nombre) { agregarFilaVaciaVoz(); return; }
     agregarProductoVoz(datos);
     return;
   }
