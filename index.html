@@ -1,0 +1,2829 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Cotizador Pro</title>
+<style>
+  :root{
+    --primary:#8B6748;
+    --bg:#F3EFE9;
+    --card:#ffffff;
+    --muted:#6b7280;
+    --accent:#F4EDE4;
+    --shadow: rgba(45,35,25,0.10);
+    --samu-blue: #9B754F;
+  }
+  *{box-sizing:border-box}
+  body{font-family:"Segoe UI", Roboto, Arial, sans-serif;background:var(--bg);color:#1f2937;margin:0;padding:18px;-webkit-font-smoothing:antialiased}
+  .container{max-width:1000px;margin:auto;background:var(--card);border-radius:12px;padding:30px;box-shadow:0 6px 30px var(--shadow);position:relative;overflow:visible}
+  header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid var(--primary);padding-bottom:20px;margin-bottom:24px;flex-wrap:wrap;gap:20px}
+  .brand{display:flex;gap:16px;align-items:center}
+  .logo{width:80px;height:80px;background:linear-gradient(135deg,#E8DCCB,#FFF9F1);border-radius:10px;display:flex;align-items:center;justify-content:center;border:2px solid #D8C4AE;font-size:18px;font-weight:900;color:var(--primary);cursor:pointer;overflow:hidden}
+  .logo img{max-width:100%;max-height:100%;object-fit:contain}
+  .company-info h1{font-size:22px;color:var(--primary);margin:0 0 4px}
+  .company-info p{font-size:13px;color:var(--muted);margin:2px 0}
+  .meta{text-align:right}
+  .toolbar{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+  .btn{padding:8px 16px;border:none;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600}
+  .btn-primary{background:var(--primary);color:#fff}
+  .btn-secondary{background:var(--accent);color:var(--primary);border:1px solid var(--primary)}
+  .btn-success{background:#10b981;color:#fff}
+  .btn-warning{background:#f59e0b;color:#fff}
+  [contenteditable="true"]{padding:4px 8px;border-radius:4px;transition:all .2s;outline:1px dashed transparent}
+  [contenteditable="true"]:hover{background:var(--accent);outline-color:var(--primary)}
+  .client-section{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-bottom:24px}
+  table{width:100%;border-collapse:collapse;margin:24px 0;border:1px solid #e6eef8;border-radius:8px;overflow:hidden}
+  th{background:var(--primary);color:#fff;padding:12px;text-align:left;font-size:13px}
+  td{padding:12px;border-bottom:1px solid #e6e7eb}
+  td input{width:100%;border:none;background:transparent;font-size:14px;padding:4px}
+  td input:focus{outline:1px solid var(--primary);background:var(--accent);border-radius:4px}
+  .row-total{font-weight:700;text-align:right;color:var(--primary)}
+  .table-actions{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}
+  .totals-section{display:flex;justify-content:flex-end;margin:24px 0}
+  .totals-box{min-width:min(350px,100%);width:100%;max-width:420px;background:linear-gradient(135deg,#f8fafc,#eef7ff);border-radius:10px;padding:20px;border:2px solid #e6eef8}
+  .totals-row{display:flex;justify-content:space-between;padding:8px 0;font-size:15px}
+  .totals-row.total{border-top:2px solid var(--primary);margin-top:12px;padding-top:12px;font-size:18px;font-weight:700;color:var(--primary)}
+  .discount-input{width:60px;padding:4px 8px;border:1px solid #e6eef8;border-radius:4px;margin-left:8px}
+  textarea{width:100%;min-height:80px;padding:12px;border:2px solid #e6eef8;border-radius:8px;font-family:inherit;font-size:14px;resize:vertical;margin-top:8px}
+  .signature-section{display:flex;justify-content:space-between;margin:32px 0;padding-top:24px;border-top:2px dashed #e6eef8;flex-wrap:wrap;gap:20px}
+  footer{text-align:center;padding-top:20px;border-top:1px dashed #e6eef8;font-size:13px;color:var(--muted)}
+
+  /* WATERMARK */
+  .watermark{position:absolute;opacity:0.04;font-size:100px;font-weight:900;color:var(--primary);pointer-events:none;user-select:none;z-index:1;transition:all .3s}
+  #watermark1{bottom:60px;right:60px}
+  #watermark2{top:60px;left:60px;opacity:.02}
+
+  /* PANELS */
+  .config-panel{position:fixed;right:-550px;top:0;width:550px;height:100vh;background:#fff;box-shadow:-6px 0 25px rgba(0,0,0,.15);z-index:9997;transition:right .4s;padding:30px;overflow:auto}
+  .config-panel.open{right:0}
+  .catalog-panel{position:fixed;left:-500px;top:0;width:500px;height:100vh;background:#fff;box-shadow:6px 0 25px rgba(0,0,0,.15);z-index:9997;transition:left .4s;padding:30px;overflow:auto}
+  .catalog-panel.open{left:0}
+  .templates-panel{position:fixed;left:-500px;top:0;width:500px;height:100vh;background:#fff;box-shadow:6px 0 25px rgba(0,0,0,.15);z-index:9997;transition:left .4s;padding:30px;overflow:auto}
+  .templates-panel.open{left:0}
+  .export-panel{position:fixed;left:-400px;top:0;width:400px;height:100vh;background:#fff;box-shadow:6px 0 25px rgba(0,0,0,.15);z-index:9997;transition:left .4s;padding:30px;overflow:auto}
+  .export-panel.open{left:0}
+  .scan-panel{position:fixed;left:-450px;top:0;width:450px;height:100vh;background:#fff;box-shadow:6px 0 25px rgba(0,0,0,.15);z-index:9997;transition:left .4s;padding:30px;overflow:auto}
+  .scan-panel.open{left:0}
+  .design3d-panel{position:fixed;left:-600px;top:0;width:600px;height:100vh;background:#fff;box-shadow:6px 0 25px rgba(0,0,0,.15);z-index:9997;transition:left .4s;padding:30px;overflow:auto}
+  .design3d-panel.open{left:0}
+
+  /* NOTIFICATION */
+  .notification{position:fixed;top:30px;right:30px;background:var(--primary);color:#fff;padding:18px 26px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:10000;opacity:0;transform:translateX(400px);transition:all .4s;font-weight:600;max-width:350px}
+  .notification.show{opacity:1;transform:translateX(0)}
+
+  /* LICENSE BANNER */
+  .license-banner{background:linear-gradient(135deg,#f59e0b,#d97706);color:white;padding:12px;text-align:center;font-size:14px;font-weight:600;border-bottom:2px solid #b45309;position:relative;z-index:9998}
+  .license-banner.warning{background:linear-gradient(135deg,#ef4444,#dc2626)}
+
+  /* ACTIVATION MODAL */
+  .activation-modal{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.95);z-index:99999;display:none;align-items:center;justify-content:center;font-family:'Segoe UI', sans-serif;}
+  .activation-content{background:linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding:40px; border-radius:20px; max-width:450px; text-align:center; color:white; box-shadow:0 20px 60px rgba(0,0,0,0.3);}
+
+  /* SAMU BUTTON */
+  .samu-btn{position:fixed;bottom:30px;left:30px;width:65px;height:65px;border-radius:50%;background:linear-gradient(135deg,#493626,#B58A5A);border:3px solid rgba(255,255,255,0.9);box-shadow:0 8px 28px rgba(45,35,25,0.35), 0 0 28px rgba(181,138,90,0.20);cursor:grab;touch-action:none;display:flex;align-items:center;justify-content:center;z-index:10001;transition:transform .18s ease, box-shadow .18s ease}
+  .samu-btn:active{transform:scale(.98)}
+  .samu-btn.dragging{cursor:grabbing;transform:scale(.95)}
+  .samu-letter{font-size:32px;font-weight:900;color:white;text-shadow:0 0 12px rgba(181,138,90,0.75);pointer-events:none}
+  .samu-btn.pulse::after{content:'';position:absolute;inset:-10px;border-radius:50%;background:radial-gradient(circle, rgba(15,111,207,0.12), transparent 30%);filter:blur(8px);opacity:1;transition:opacity .4s}
+  .samu-btn.glow{box-shadow:0 14px 40px rgba(15,111,207,0.18),0 0 44px rgba(15,111,207,0.12)}
+
+  /* overlay when menu open */
+  .samu-overlay{position:fixed;inset:0;background:rgba(2,6,23,0.32);z-index:10000;opacity:0;pointer-events:none;transition:opacity .25s}
+  .samu-overlay.active{opacity:1;pointer-events:auto}
+
+  /* RADIAL MENU */
+  .radial-menu{position:fixed;width:360px;height:360px;pointer-events:none;z-index:10002;left:0;top:0;transform:translate(-50%,-50%);transition:opacity .18s,transform .18s}
+  .radial-menu .item{position:absolute;left:50%;top:50%;margin-left:-30px;margin-top:-30px;width:60px;height:60px;border-radius:50%;background:rgba(255,255,255,0.95);display:flex;align-items:center;justify-content:center;border:2px solid rgba(0,0,0,0.06);box-shadow:0 8px 20px rgba(2,6,23,0.12);opacity:0;transform:scale(.6) translate(0,0);transition:all .26s cubic-bezier(.2,.9,.25,1);pointer-events:none}
+  .radial-menu .item .icon{font-size:20px;color:var(--primary)}
+  .radial-menu .item .hint{position:absolute;bottom:-36px;left:50%;transform:translateX(-50%);background:rgba(2,6,23,0.9);color:#fff;padding:6px 8px;border-radius:6px;font-size:12px;opacity:0;transition:opacity .18s}
+  .radial-menu.open .item{opacity:1;transform:scale(1) translate(var(--tx,0px),var(--ty,0px))}
+  .radial-menu.open.ready .item{pointer-events:auto}
+  .radial-menu .item:hover{transform:scale(1.08) translate(var(--tx,0px),var(--ty,0px));background:var(--primary);box-shadow:0 10px 30px rgba(0,120,215,0.12)}
+  .radial-menu .item:hover .icon{filter:brightness(0) invert(1)}
+  .radial-menu .item:hover .hint{opacity:1}
+
+  /* SCAN PANEL STYLES */
+  .scan-method{display:flex;align-items:center;gap:15px;padding:15px;border:2px solid #e6eef8;border-radius:10px;margin-bottom:12px;cursor:pointer;transition:all 0.3s ease}
+  .scan-method:hover{background:var(--accent);border-color:var(--primary);transform:translateY(-2px)}
+  .scan-icon{font-size:28px;width:50px;height:50px;display:flex;align-items:center;justify-content:center}
+  .scan-info h4{margin:0 0 5px 0;color:#1f2937}
+  .scan-info p{margin:0;color:#6b7280;font-size:12px}
+  .scan-preview{min-height:200px;border:2px dashed #e6eef8;border-radius:10px;margin:20px 0;display:flex;align-items:center;justify-content:center;background:#f8fafc}
+  .preview-placeholder{color:#9ca3af;text-align:center}
+  .scan-results{margin-top:20px;padding:15px;background:#f8fafc;border-radius:10px;border-left:4px solid var(--primary)}
+  .detected-field{margin-bottom:10px;padding:8px;background:white;border-radius:6px;border:1px solid #e6eef8}
+  .detected-field label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+  .detected-field input{width:100%;padding:6px;border:1px solid #e6eef8;border-radius:4px;font-size:14px}
+
+  /* 3D DESIGN PANEL */
+  .design3d-controls{display:flex;gap:10px;margin-bottom:15px;flex-wrap:wrap}
+  .design3d-canvas{width:100%;height:300px;background:#f8fafc;border:2px solid #e6eef8;border-radius:10px;margin:15px 0;position:relative;overflow:hidden}
+  .design3d-toolbar{display:flex;gap:8px;margin:10px 0}
+  .design3d-objects{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:15px 0}
+  .design3d-object{background:#f8fafc;border:2px solid #e6eef8;border-radius:8px;padding:12px;text-align:center;cursor:pointer;transition:all 0.3s ease}
+  .design3d-object:hover{background:var(--accent);border-color:var(--primary)}
+  .design3d-object .icon{font-size:24px;margin-bottom:5px}
+
+  /* DESIGN GALLERY */
+  .design-gallery{display:grid;grid-template-columns:repeat(2,1fr);gap:15px;margin:20px 0}
+  .design-item{position:relative;border:2px solid #e6eef8;border-radius:10px;overflow:hidden;cursor:pointer;transition:all 0.3s ease}
+  .design-item:hover{border-color:var(--primary);transform:translateY(-3px)}
+  .design-item img{width:100%;height:120px;object-fit:cover}
+  .design-item .design-info{padding:10px;background:white}
+  .design-item .design-info h4{margin:0 0 5px 0;font-size:14px}
+  .design-item .design-info p{margin:0;color:var(--muted);font-size:12px}
+  .design-item.active{border-color:var(--primary);box-shadow:0 0 0 3px rgba(0,120,215,0.2)}
+
+  /* VOICE RECORDING */
+  .voice-recording{position:fixed;bottom:20px;right:20px;background:var(--primary);color:white;padding:15px;border-radius:10px;box-shadow:0 4px 20px rgba(0,0,0,0.3);z-index:10003;display:none;align-items:center;gap:10px}
+  .voice-pulse{width:20px;height:20px;border-radius:50%;background:#ff6b6b;animation:pulse 1s infinite}
+  @keyframes pulse{0%{transform:scale(1);opacity:1}50%{transform:scale(1.2);opacity:0.7}100%{transform:scale(1);opacity:1}}
+
+  /* TEMPLATE CARDS */
+  .template-card{background:#f8fafc;border:2px solid #e6eef8;border-radius:12px;padding:20px;margin-bottom:15px;cursor:pointer;transition:all 0.3s ease}
+  .template-card:hover{transform:translateY(-3px);border-color:var(--primary);box-shadow:0 8px 25px rgba(0,0,0,0.1)}
+  .template-card.active{border-color:var(--primary);background:var(--accent)}
+  .template-preview{height:80px;background:linear-gradient(135deg,var(--template-bg1),var(--template-bg2));border-radius:8px;margin-bottom:10px;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;font-size:14px}
+  .template-info h4{margin:0 0 5px 0;color:#1f2937}
+  .template-info p{margin:0;color:#6b7280;font-size:12px}
+
+  /* DESIGN VISUALIZATION SECTION */
+  .design-visualization{margin:20px 0;padding:20px;background:var(--accent);border-radius:12px;border-left:4px solid var(--primary)}
+  .design-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}
+  .design-header h3{margin:0;color:var(--primary)}
+  .design-viewer{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  .design-canvas{background:white;border-radius:8px;padding:15px;border:1px solid #e6eef8}
+  .design-canvas h4{margin:0 0 10px 0;font-size:14px}
+  .design-preview{width:100%;height:200px;background:#f8fafc;border:2px dashed #e6eef8;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+  .design-actions{display:flex;gap:10px;margin-top:15px}
+
+  /* hide in print */
+  @media print{
+    .samu-btn,.samu-overlay,.radial-menu,.toolbar,.table-actions,.config-panel,.catalog-panel,.templates-panel,.export-panel,.scan-panel,.design3d-panel,.notification,.watermark,.license-banner,.activation-modal,.design-visualization{display:none!important}
+  }
+
+  .catalog-form{display:grid;gap:9px;padding:14px;background:#F8F4EF;border:1px solid #D8C4AE;border-radius:10px;margin:14px 0}
+  .catalog-form label{font-size:12px;font-weight:700;color:#5B4634}
+  .catalog-form input,.catalog-form select{width:100%;padding:10px;border:1px solid #D8C4AE;border-radius:7px;background:#fff;font:inherit}
+  .catalog-card{padding:12px;border-radius:8px;margin-bottom:8px;background:var(--accent);border-left:4px solid var(--primary);cursor:pointer}
+  .catalog-card .catalog-meta{font-size:12px;color:var(--muted);margin-top:4px}
+  .catalog-card .catalog-price{color:var(--primary);font-weight:700;margin-top:5px}
+  @media (max-width:768px){
+    .design-viewer{grid-template-columns:1fr}
+    .design3d-panel,.config-panel,.catalog-panel,.templates-panel,.export-panel,.scan-panel{width:100%;max-width:100%;padding:18px}
+    .design3d-panel{width:100%}
+    .design-gallery{grid-template-columns:1fr}
+    .client-section{grid-template-columns:1fr;gap:12px}
+    .toolbar{justify-content:center}
+    .btn{padding:10px 12px;font-size:12px}
+    .samu-btn{width:55px;height:55px;bottom:20px;left:20px}
+  }
+
+  @media (max-width:480px){
+    .radial-menu{width:320px;height:320px}
+    .radial-menu .item{width:48px;height:48px;margin-left:-24px;margin-top:-24px}
+    .samu-btn{width:62px;height:62px}
+    .container{padding:15px;margin:10px}
+    header{flex-direction:column;text-align:center}
+    .meta{text-align:center;width:100%}
+  }
+
+  /* Cotizador: wordmark configurable, sin el icono de casa */
+  .logo{width:min(330px,48vw);height:96px;min-width:190px;background:transparent;border:0;border-radius:0;padding:4px;cursor:pointer}
+  .logo img{width:100%;height:100%;max-width:none;max-height:none;object-fit:contain}
+  .logo #logoText{display:none}
+  .brand{align-items:center;gap:14px}
+  .logo-help{font-size:10px;color:var(--muted);text-align:center;margin-top:2px}
+  @media(max-width:600px){.logo{width:min(300px,80vw);height:88px}.brand{flex-direction:column;gap:4px;width:100%}.company-info{text-align:center}}
+
+
+  /* NAVEGACIÓN: volver al panel anterior */
+  .cotizador-back{
+    position:fixed; top:14px; left:14px; z-index:10010;
+    display:none; align-items:center; gap:9px;
+    padding:11px 16px; border:1px solid #C9AD8D; border-radius:999px;
+    background:rgba(54,42,31,.96); color:#fff; font-weight:700;
+    font-size:14px; box-shadow:0 5px 18px rgba(0,0,0,.22);
+    cursor:pointer; -webkit-tap-highlight-color:transparent;
+  }
+  .cotizador-back.visible{display:flex}
+  .cotizador-back .arrow{font-size:23px;line-height:1}
+  @media(max-width:600px){
+    .cotizador-back{top:10px;left:10px;padding:10px 14px;font-size:13px}
+  }
+  @media print{.cotizador-back{display:none!important}}
+
+#tbody td:first-child{max-width:0;width:44%}#tbody td:first-child input,#tbody td:first-child textarea{width:100%;min-width:0;box-sizing:border-box;text-overflow:ellipsis}html,body{overflow-x:hidden}  @media (max-width:480px){
+    body{padding:10px}
+    .container{padding:16px}
+    .totals-section{justify-content:stretch}
+    .totals-box{min-width:0;width:100%;max-width:100%;padding:16px}
+    .client-section{grid-template-columns:minmax(0,1fr)}
+    th,td{padding:8px 6px}
+    .watermark{font-size:56px}
+  }
+</style>
+</head>
+<body>
+
+  <button type="button" id="cotizadorBackButton" class="cotizador-back"
+          aria-label="Regresar al paso anterior" title="Regresar al paso anterior">
+    <span class="arrow" aria-hidden="true">←</span><span>Volver</span>
+  </button>
+
+  <!-- SISTEMA DE ACTIVACIÓN -->
+  <div id="licenseBanner" class="license-banner" style="display:none"></div>
+
+  <!-- NOTIFICATION -->
+  <div id="notification" class="notification" role="status" aria-live="polite"></div>
+
+  <!-- WATERMARK -->
+  <div class="watermark" id="watermark1"></div>
+  <div class="watermark" id="watermark2" style="font-size:60px;opacity:.02"></div>
+
+  <!-- VOICE RECORDING INDICATOR -->
+  <div id="voiceRecording" class="voice-recording">
+    <div class="voice-pulse"></div>
+    <span>Escuchando...</span>
+    <button onclick="stopVoiceRecording()" style="background:transparent;border:none;color:white;cursor:pointer">✖️</button>
+  </div>
+
+  <!-- 3D DESIGN PANEL -->
+  <div class="design3d-panel" id="design3dPanel">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+      <h3>🎨 Diseño 3D y Visualización</h3>
+      <button class="btn btn-secondary" onclick="toggleDesign3dPanel()">❌</button>
+    </div>
+    
+    <div class="design3d-controls">
+      <button class="btn btn-secondary" onclick="addDesignObject('table')">🪑 Mesa</button>
+      <button class="btn btn-secondary" onclick="addDesignObject('chair')">🪑 Silla</button>
+      <button class="btn btn-secondary" onclick="addDesignObject('cabinet')">🗄️ Gabinete</button>
+      <button class="btn btn-secondary" onclick="addDesignObject('shelf')">📚 Estante</button>
+      <button class="btn btn-secondary" onclick="clearDesignCanvas()">🧹 Limpiar</button>
+    </div>
+    
+    <div class="design3d-canvas" id="design3dCanvas">
+      <div class="preview-placeholder" id="design3dPlaceholder">
+        <span>🖼️ Agrega objetos de diseño o carga una imagen</span>
+      </div>
+      <canvas id="designCanvas" style="display:none; width:100%; height:100%"></canvas>
+    </div>
+    
+    <div class="design3d-toolbar">
+      <button class="btn btn-secondary" onclick="uploadDesignImage()">📷 Cargar Imagen</button>
+      <button class="btn btn-secondary" onclick="captureDesignPhoto()">📸 Tomar Foto</button>
+      <button class="btn btn-primary" onclick="saveDesignToQuote()">💾 Guardar en Cotización</button>
+    </div>
+    
+    <div>
+      <h4>🔄 Galería de Diseños</h4>
+      <div class="design-gallery" id="designGallery">
+        <div class="design-item" onclick="loadDesignTemplate('modern-kitchen')">
+          <div style="background:linear-gradient(135deg, #8B4513, #CD853F); height:120px; display:flex; align-items:center; justify-content:center; color:white; font-weight:bold">Cocina Moderna</div>
+          <div class="design-info">
+            <h4>Cocina Lineal</h4>
+            <p>Diseño contemporáneo con isla central</p>
+          </div>
+        </div>
+        <div class="design-item" onclick="loadDesignTemplate('office-setup')">
+          <div style="background:linear-gradient(135deg, #2F4F4F, #708090); height:120px; display:flex; align-items:center; justify-content:center; color:white; font-weight:bold">Oficina Ejecutiva</div>
+          <div class="design-info">
+            <h4>Oficina Profesional</h4>
+            <p>Escritorio y muebles de oficina</p>
+          </div>
+        </div>
+        <div class="design-item" onclick="loadDesignTemplate('wardrobe')">
+          <div style="background:linear-gradient(135deg, #D2691E, #F4A460); height:120px; display:flex; align-items:center; justify-content:center; color:white; font-weight:bold">Clóset Empotrado</div>
+          <div class="design-info">
+            <h4>Clóset Moderno</h4>
+            <p>Diseño modular con espejos</p>
+          </div>
+        </div>
+        <div class="design-item" onclick="loadDesignTemplate('bookshelf')">
+          <div style="background:linear-gradient(135deg, #8B0000, #B22222); height:120px; display:flex; align-items:center; justify-content:center; color:white; font-weight:bold">Librero Clásico</div>
+          <div class="design-info">
+            <h4>Estantería de Madera</h4>
+            <p>Diseño tradicional con detalles</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <input type="file" id="designImageInput" accept="image/*" style="display:none">
+  </div>
+
+  <!-- SCAN PANEL -->
+  <div class="scan-panel" id="scanPanel">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+      <h3>📱 Digitalización Inteligente</h3>
+      <button class="btn btn-secondary" onclick="toggleScanPanel()">❌</button>
+    </div>
+    
+    <div class="scan-options">
+      <div class="scan-method" onclick="startCameraScan()">
+        <div class="scan-icon">📷</div>
+        <div class="scan-info">
+          <h4>Escaneo por Cámara</h4>
+          <p>Captura en tiempo real con tu dispositivo</p>
+        </div>
+      </div>
+      
+      <div class="scan-method" onclick="openFileScanner()">
+        <div class="scan-icon">📄</div>
+        <div class="scan-info">
+          <h4>Subir Imagen/PDF</h4>
+          <p>Desde archivos existentes</p>
+        </div>
+      </div>
+      
+      <div class="scan-method" onclick="startVoiceInput()">
+        <div class="scan-icon">🎤️</div>
+        <div class="scan-info">
+          <h4>Dictado por Voz</h4>
+          <p>Completar campos con comandos de voz</p>
+        </div>
+      </div>
+    </div>
+    
+    <div class="scan-preview" id="scanPreview">
+      <div class="preview-placeholder">
+        <span>🖼️ Selecciona un método de digitalización</span>
+      </div>
+    </div>
+    
+    <div class="scan-results" id="scanResults" style="display:none;">
+      <h4>📊 Datos Detectados</h4>
+      <div class="detected-fields" id="detectedFields"></div>
+      <button class="btn btn-success" onclick="applyScannedData()" style="width:100%; margin-top:15px;">✅ Aplicar a Cotización</button>
+    </div>
+  </div>
+
+  <!-- CATALOG PANEL -->
+  <div class="catalog-panel" id="catalogPanel">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3>📦 Catálogo de Productos</h3>
+      <button class="btn btn-secondary" onclick="toggleCatalog()">❌</button>
+    </div>
+    <input type="text" class="search-box" id="catalogSearch" placeholder="🔍 Buscar equipo, material o servicio..." oninput="filterCatalog()" style="width:100%;padding:11px;border:1px solid #D8C4AE;border-radius:8px">
+    <select id="catalogCategoryFilter" onchange="filterCatalog()" style="width:100%;padding:11px;margin-top:10px;border:1px solid #D8C4AE;border-radius:8px;background:#fff">
+      <option value="">Todas las categorías</option>
+      <option>Equipos y dispositivos</option><option>Iluminación y apagadores</option><option>Contactos y conectores</option>
+      <option>Cámaras y seguridad</option><option>Alarmas y videoporteros</option><option>Cerraduras y accesos</option>
+      <option>Sensores</option><option>Climatización</option><option>Redes e internet</option>
+      <option>Materiales y accesorios</option><option>Instalación y mano de obra</option>
+      <option>Configuración y automatización</option><option>Diagnóstico y visita técnica</option><option>Traslado y recolección</option><option>Otros</option>
+    </select>
+    <div id="catalogItems" style="margin-top:14px"></div>
+    <div class="catalog-form">
+      <strong>➕ Nuevo concepto para el catálogo</strong>
+      <label for="newCatalogName">Descripción</label>
+      <input id="newCatalogName" type="text" maxlength="120" placeholder="Ej. Apagador inteligente de 2 teclas">
+      <label for="newCatalogCategory">Categoría</label>
+      <select id="newCatalogCategory">
+        <option>Equipos y dispositivos</option><option>Iluminación y apagadores</option><option>Contactos y conectores</option>
+        <option>Cámaras y seguridad</option><option>Alarmas y videoporteros</option><option>Cerraduras y accesos</option>
+        <option>Sensores</option><option>Climatización</option><option>Redes e internet</option>
+        <option>Materiales y accesorios</option><option>Instalación y mano de obra</option>
+        <option>Configuración y automatización</option><option>Diagnóstico y visita técnica</option><option>Traslado y recolección</option><option>Otros</option>
+      </select>
+      <label for="newCatalogPrice">Precio unitario (MXN)</label>
+      <input id="newCatalogPrice" type="number" min="0" step="0.01" value="0">
+      <label style="display:flex;align-items:center;gap:8px"><input id="newCatalogIva" type="checkbox" checked style="width:auto"> Aplicar IVA a este concepto</label>
+      <button class="btn btn-primary" type="button" onclick="addToCatalog()">Guardar en catálogo</button>
+      <small>El precio puede dejarse en $0.00 y editarse al preparar cada cotización.</small>
+    </div>
+  </div>
+
+  <!-- TEMPLATES PANEL -->
+  <div class="templates-panel" id="templatesPanel">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+      <h3>🎨 Plantillas de Diseño</h3>
+      <button class="btn btn-secondary" onclick="toggleTemplates()">❌</button>
+    </div>
+    <p style="color:var(--muted);margin-bottom:20px">Elige un diseño profesional predefinido</p>
+    
+    <div class="template-card" onclick="applyTemplate('neural')">
+      <div class="template-preview" style="--template-bg1:#0f3a57;--template-bg2:#1e4a6e">
+        🧠 NEURAL ELEGANCE
+      </div>
+      <div class="template-info">
+        <h4>IA Corporativa</h4>
+        <p>Azul profundo + Blanco - Tecnológico y confiable</p>
+      </div>
+    </div>
+
+    <div class="template-card" onclick="applyTemplate('quantum')">
+      <div class="template-preview" style="--template-bg1:#000000;--template-bg2:#065f46">
+        ⚛️ QUANTUM EXECUTIVE
+      </div>
+      <div class="template-info">
+        <h4>Ejecutivo Premium</h4>
+        <p>Negro + Verde esmeralda - Poder y precisión</p>
+      </div>
+    </div>
+
+    <div class="template-card" onclick="applyTemplate('synapse')">
+      <div class="template-preview" style="--template-bg1:#ffffff;--template-bg2:#e5e7eb">
+        🏢 SYNAPSE MINIMAL
+      </div>
+      <div class="template-info">
+        <h4>Minimalista Inteligente</h4>
+        <p>Blanco + Gris platino - Simple pero sofisticado</p>
+      </div>
+    </div>
+
+    <div class="template-card" onclick="applyTemplate('cloud')">
+      <div class="template-preview" style="--template-bg1:#3b82f6;--template-bg2:#f59e0b">
+        ☁️ CLOUD PROFESSIONAL
+      </div>
+      <div class="template-info">
+        <h4>Moderno Accesible</h4>
+        <p>Azul cielo + Naranja - Fresco e innovador</p>
+      </div>
+    </div>
+
+    <div class="template-card" onclick="applyTemplate('crystal')">
+      <div class="template-preview" style="--template-bg1:#7c3aed;--template-bg2:#ec4899">
+        🔮 CRYSTAL PRECISION
+      </div>
+      <div class="template-info">
+        <h4>Creativo Preciso</h4>
+        <p>Púrpura + Rosa neón - Único y visionario</p>
+      </div>
+    </div>
+
+    <!-- NUEVA PLANTILLA ENTERPRISE PRO -->
+    <div class="template-card" onclick="applyTemplate('enterprise')">
+      <div class="template-preview" style="--template-bg1:#1e40af;--template-bg2:#3b82f6">
+        🏢 ENTERPRISE PRO
+      </div>
+      <div class="template-info">
+        <h4>Corporativo Avanzado</h4>
+        <p>Azul corporativo - Profesional y confiable</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXPORT PANEL -->
+  <div class="export-panel" id="exportPanel">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+      <h3>📤 Exportar Cotización</h3>
+      <button class="btn btn-secondary" onclick="toggleExport()">❌</button>
+    </div>
+    <p style="color:var(--muted);margin-bottom:20px">Elige el formato de exportación</p>
+    
+    <div style="display:grid;gap:12px">
+      <button class="btn btn-primary" onclick="exportar('json')" style="text-align:left;display:flex;align-items:center;gap:10px">
+        <span style="font-size:18px">📊</span>
+        <div>
+          <div style="font-weight:600">JSON</div>
+          <div style="font-size:11px;opacity:0.8">Estructura de datos completa</div>
+        </div>
+      </button>
+      
+      <button class="btn btn-primary" onclick="exportar('csv')" style="text-align:left;display:flex;align-items:center;gap:10px">
+        <span style="font-size:18px">📈</span>
+        <div>
+          <div style="font-weight:600">CSV</div>
+          <div style="font-size:11px;opacity:0.8">Excel, Hojas de cálculo</div>
+        </div>
+      </button>
+      
+      <button class="btn btn-primary" onclick="exportar('txt')" style="text-align:left;display:flex;align-items:center;gap:10px">
+        <span style="font-size:18px">📝</span>
+        <div>
+          <div style="font-weight:600">Texto</div>
+          <div style="font-size:11px;opacity:0.8">Formato simple legible</div>
+        </div>
+      </button>
+      
+      <button class="btn btn-primary" onclick="exportar('xml')" style="text-align:left;display:flex;align-items:center;gap:10px">
+        <span style="font-size:18px">📄</span>
+        <div>
+          <div style="font-weight:600">XML</div>
+          <div style="font-size:11px;opacity:0.8">Estructura etiquetada</div>
+        </div>
+      </button>
+    </div>
+    
+    <div style="margin-top:20px;padding:15px;background:var(--accent);border-radius:8px">
+      <div style="font-size:12px;color:var(--muted)">💡 Consejo: Usa <kbd>Ctrl+S</kbd> para guardar rápido</div>
+    </div>
+  </div>
+
+  <!-- CONFIG PANEL -->
+  <div class="config-panel" id="configPanel">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3>⚙️ Configuración Avanzada</h3>
+      <button class="btn btn-secondary" onclick="toggleConfig()">❌</button>
+    </div>
+    <div style="padding:12px;background:var(--accent);border-radius:8px">Panel de configuración - opciones rápidas</div>
+    
+    <!-- NUEVO: PANEL DE ESTADÍSTICAS -->
+    <div style="margin-top:20px; padding:15px; background:var(--accent); border-radius:8px;">
+      <h4>📊 Estadísticas de Uso</h4>
+      <div style="font-size:12px;">
+        <div>Cotizaciones realizadas: <span id="statsCount">0</span></div>
+        <div>Productos en catálogo: <span id="catalogCount">0</span></div>
+        <div>Diseños guardados: <span id="designsCount">0</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTAINER -->
+  <div class="container" id="mainContainer">
+    <input type="file" id="logoInput" accept="image/*" style="display:none">
+    <input type="file" id="scanFileInput" accept="image/*,.pdf" style="display:none">
+    
+    <header>
+      <div class="brand">
+        <div class="logo" id="logoDiv" onclick="document.getElementById('logoInput').click()">
+          <img id="logoImg" alt="Logo" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22220%22%20height%3D%2280%22%3E%3Crect%20width%3D%22100%25%22%20height%3D%22100%25%22%20rx%3D%2212%22%20fill%3D%22%23eee%22/%3E%3Ctext%20x%3D%2250%25%22%20y%3D%2255%25%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20text-anchor%3D%22middle%22%20fill%3D%22%23666%22%3ETu%20logo%3C/text%3E%3C/svg%3E" style="display:block">
+          <span id="logoText">Cotizador</span>
+        </div>
+        <div class="logo-help">Toca el logotipo para cambiarlo</div>
+        <div class="company-info">
+          <h1 contenteditable="true" id="companyName" data-biz="nombre">Nombre de tu negocio</h1>
+          <p contenteditable="true" data-biz="giro">A qué se dedica tu negocio</p>
+          <p style="font-size:12px">WhatsApp: <span contenteditable="true" data-biz="wa">Tu WhatsApp</span></p>
+        </div>
+      </div>
+
+      <div class="meta">
+        <div class="toolbar">
+          <button class="btn btn-secondary" id="editBtn" onclick="toggleEditMode()">✏️ Editar</button>
+          <button class="btn btn-primary" onclick="window.print()">🖨️ PDF</button>
+          <button class="btn btn-secondary" onclick="guardar()">💾 Guardar</button>
+          <button class="btn btn-secondary" onclick="toggleExport()">📤 Exportar</button>
+          <button class="btn btn-secondary" onclick="abrirNegocio()">🏪 Mi negocio</button>
+          <button class="btn btn-secondary" onclick="toggleScanPanel()">📱 Digitalizar</button>
+          <button class="btn btn-secondary" onclick="toggleDesign3dPanel()">🎨 Diseño 3D</button>
+          <button class="btn btn-secondary" onclick="toggleTemplates()">🎨 Plantillas</button>
+        </div>
+        <div class="meta-row"><span class="meta-label">Fecha</span><div id="fecha"></div></div>
+        <div class="meta-row"><span class="meta-label">No. Cotización</span><div id="folio">COT-00100</div></div>
+        <div class="meta-row"><span class="meta-label">Vigencia</span><div contenteditable="true" id="vigencia">15 días</div>
+        <div id="autosaveStatus" style="font-size:10px;color:var(--muted);margin-top:5px">Autoguardado activo cada 5 segundos</div></div>
+      </div>
+    </header>
+
+    <div class="client-section">
+      <div style="background:var(--accent);padding:16px;border-radius:8px;border-left:4px solid var(--primary)">
+        <div style="font-size:12px;font-weight:600;color:var(--muted)">👤 Cliente</div>
+        <div contenteditable="true" id="cliente">Nombre del Cliente</div>
+      </div>
+      <div style="background:var(--accent);padding:16px;border-radius:8px;border-left:4px solid var(--primary)">
+        <div style="font-size:12px;font-weight:600;color:var(--muted)">📍 Dirección</div>
+        <div contenteditable="true" id="clienteDireccion">Dirección del cliente</div>
+      </div>
+      <div style="background:var(--accent);padding:16px;border-radius:8px;border-left:4px solid var(--primary)">
+        <div style="font-size:12px;font-weight:600;color:var(--muted)">📞 Contacto</div>
+        <div contenteditable="true" id="clienteContacto">Teléfono / Email</div>
+      </div>
+      <div style="background:var(--accent);padding:16px;border-radius:8px;border-left:4px solid var(--primary)">
+        <div style="font-size:12px;font-weight:600;color:var(--muted)">👨‍💼 Atendido por</div>
+        <div contenteditable="true" id="atendidoPor">Nombre</div>
+      </div>
+    </div>
+
+    <!-- SECCIÓN DE VISUALIZACIÓN DE DISEÑOS -->
+    <div class="design-visualization" id="designVisualization" style="display:none">
+      <div class="design-header">
+        <h3>🎨 Visualización del Diseño</h3>
+        <button class="btn btn-secondary btn-sm" onclick="toggleDesignView()">👁️ Ocultar</button>
+      </div>
+      <div class="design-viewer">
+        <div class="design-canvas">
+          <h4>Vista 3D del Proyecto</h4>
+          <div class="design-preview" id="designPreview3d">
+            <span>No hay diseño cargado</span>
+          </div>
+        </div>
+        <div class="design-canvas">
+          <h4>Especificaciones Técnicas</h4>
+          <div class="design-preview" id="designSpecs">
+            <span>Especificaciones no disponibles</span>
+          </div>
+        </div>
+      </div>
+      <div class="design-actions">
+        <button class="btn btn-secondary" onclick="toggleDesign3dPanel()">✏️ Editar Diseño</button>
+        <button class="btn btn-secondary" onclick="exportDesign()">📤 Exportar Diseño</button>
+        <button class="btn btn-primary" onclick="addDesignToProducts()">➕ Agregar a Productos</button>
+      </div>
+    </div>
+
+    <table id="tabla">
+      <thead>
+        <tr><th style="width:45%">Concepto / Descripción</th><th style="width:10%">Cant.</th><th style="width:15%">Precio Unit.</th><th style="width:10%;text-align:center">IVA</th><th style="width:20%">Total</th></tr>
+      </thead>
+      <tbody id="tbody">
+        <tr>
+          <td><input type="text" value="Agrega aquí el equipo, material o servicio"></td>
+          <td><input type="number" class="cantidad" value="1" min="1"></td>
+          <td><input type="number" class="precio" value="0" min="0" step="0.01"></td>
+          <td style="text-align:center"><input type="checkbox" class="iva" checked></td>
+          <td class="row-total">$7,500.00</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="table-actions">
+      <button class="btn btn-secondary" onclick="agregarFila()">➕ Agregar Fila</button>
+      <button class="btn btn-secondary" onclick="duplicarUltima()">📋 Duplicar</button>
+      <button class="btn btn-secondary" onclick="eliminarUltima()">🧹 Eliminar</button>
+      <button class="btn btn-secondary" onclick="toggleCatalog()">📦 Catálogo</button>
+      <button class="btn btn-secondary" onclick="startVoiceInputForTable()">🎤️ Dictar Productos</button>
+    </div>
+
+    <div class="totals-section">
+      <div class="totals-box">
+        <div class="totals-row"><span>📊 Subtotal Gravado</span><span>$<span id="subtotalGravado">0.00</span></span></div>
+        <div class="totals-row"><span>📈 Subtotal Exento</span><span>$<span id="subtotalExento">0.00</span></span></div>
+        <div class="totals-row"><span>🎯 Descuento (%) <input type="number" class="discount-input" id="descuento" value="0" min="0" max="100"></span><span>-$<span id="descuentoMonto">0.00</span></span></div>
+        <div class="totals-row"><span>📊 IVA (%) <input type="number" class="discount-input" id="iva" value="16" min="0" max="100"></span><span>$<span id="ivaMonto">0.00</span></span></div>
+        <div class="totals-row total"><strong>💰 TOTAL</strong><strong>$<span id="total">0.00</span></strong></div>
+      </div>
+    </div>
+
+    <div>
+      <div style="font-size:13px;color:var(--muted);">📝 Observaciones</div>
+      <textarea id="observaciones">Alcance: los equipos, materiales, instalación, configuración, traslado y demás conceptos incluidos son únicamente los descritos en esta cotización. La compatibilidad se confirma mediante diagnóstico del sitio y de los equipos existentes. No se realizarán compras, trabajos adicionales ni gastos no incluidos sin autorización previa del cliente. Los precios y disponibilidad de equipos pueden variar hasta confirmar la compra. La garantía de los equipos corresponde al fabricante o tienda conforme a sus políticas; la garantía de instalación y mano de obra corresponde a Mi Negocio y se especificará según el trabajo contratado.</textarea>
+    </div>
+
+    <div style="margin-top:20px">
+      <div style="font-size:13px;color:var(--muted);">💳 Términos de Pago</div>
+      <textarea id="terminos">Forma de pago, anticipos y fechas de ejecución: se confirmarán expresamente en esta cotización antes de iniciar el servicio o realizar compras. La aceptación del cliente autoriza únicamente los conceptos y alcances aquí descritos.</textarea>
+    </div>
+
+    <div class="signature-section">
+      <div class="signature-box">
+        <div style="font-size:13px;color:var(--muted)">Elaborado por:</div>
+        <div contenteditable="true" style="font-weight:600;margin-top:8px" data-biz="nombre">Nombre de tu negocio</div>
+        <div style="border-top:2px solid #1f2937;padding-top:8px;margin-top:60px;text-align:center">Firma y Sello</div>
+      </div>
+      <div class="signature-box">
+        <div style="font-size:13px;color:var(--muted)">Aceptado por Cliente:</div>
+        <div contenteditable="true" id="clienteAceptado" style="font-weight:600;margin-top:8px">Nombre del Cliente</div>
+        <div style="border-top:2px solid #1f2937;padding-top:8px;margin-top:60px;text-align:center">Firma y Fecha</div>
+      </div>
+    </div>
+
+    <footer><p>📍 <span contenteditable="true" data-biz="ciudad">Tu ciudad</span></p><p>WhatsApp: <span contenteditable="true" data-biz="wa">Tu WhatsApp</span></p><p style="margin-top:12px;font-size:11px">Mi Negocio · Cotizador personalizado basado en Cotizador Suite v7.2</p></footer>
+  </div>
+
+  <!-- SAMU OVERLAY -->
+  <div id="samuOverlay" class="samu-overlay" aria-hidden="true"></div>
+
+  <!-- SAMU BUTTON -->
+  <button id="samuBtn" class="samu-btn" aria-haspopup="true" aria-expanded="false" aria-label="SAMU - Menú rápido">
+    <div class="samu-letter">S</div>
+  </button>
+
+  <!-- RADIAL MENU -->
+  <div id="radialMenu" class="radial-menu" aria-hidden="true">
+    <div class="item" data-action="edit" data-hint="Editar plantilla"><div class="icon">✏️</div><div class="hint">Editar</div></div>
+    <div class="item" data-action="templates" data-hint="Plantillas diseño"><div class="icon">🎨</div><div class="hint">Plantillas</div></div>
+    <div class="item" data-action="watermark" data-hint="Marca de agua"><div class="icon">💧</div><div class="hint">Marca agua</div></div>
+    <div class="item" data-action="catalog" data-hint="Catálogo productos"><div class="icon">📦</div><div class="hint">Catálogo</div></div>
+    <div class="item" data-action="export" data-hint="Exportar datos"><div class="icon">📤</div><div class="hint">Exportar</div></div>
+    <div class="item" data-action="scan" data-hint="Digitalizar documento"><div class="icon">📱</div><div class="hint">Digitalizar</div></div>
+    <div class="item" data-action="design3d" data-hint="Diseño 3D"><div class="icon">🧊</div><div class="hint">Diseño 3D</div></div>
+    <div class="item" data-action="voice" data-hint="Dictado por voz"><div class="icon">🎤️</div><div class="hint">Dictado</div></div>
+    <div class="item" data-action="negocio" data-hint="Personalización: mi negocio"><div class="icon">🏪</div><div class="hint">Mi negocio</div></div>
+    <div class="item" data-action="backup" data-hint="Respaldo"><div class="icon">💾</div><div class="hint">Respaldo</div></div>
+    <div class="item" data-action="config" data-hint="Configuración"><div class="icon">⚙️</div><div class="hint">Config.</div></div>
+    <div class="item" data-action="restoreDefault" data-hint="Restaurar"><div class="icon">🔄</div><div class="hint">Restaurar</div></div>
+    <div class="item" data-action="share" data-hint="Enviar / Compartir"><div class="icon">📲</div><div class="hint">Enviar</div></div>
+  </div>
+
+<script>
+// ============================
+// SISTEMA DE ACTIVACIÓN MEJORADO
+// ============================
+function verificarActivacionNecesaria(){return false}
+function activarLicencia(){}
+const LICENSE = {
+  maxCotizaciones: 400,
+  cotizacionesRealizadas: 0,
+  licenciaActiva: true,
+  modoRestringido: false,
+  
+  init() {
+    try {
+      const licenciaGuardada = localStorage.getItem('cotizador_license');
+      if (licenciaGuardada) {
+        const datos = JSON.parse(licenciaGuardada);
+        this.cotizacionesRealizadas = datos.cotizacionesRealizadas || 0;
+        this.modoRestringido = datos.modoRestringido || false;
+      }
+      
+      this.actualizarEstado();
+      this.mostrarBanner();
+      updateStats(); // Actualizar estadísticas
+    } catch (error) {
+      console.error('❌ Error inicializando licencias:', error);
+    }
+  },
+  
+  registrarUso() {
+    if (this.modoRestringido) {
+      return;
+    }
+    
+    this.cotizacionesRealizadas++;
+    this.verificarLimite();
+    this.guardarEstado();
+    this.mostrarBanner();
+    updateStats(); // Actualizar estadísticas
+  },
+  
+  verificarLimite() {
+    if (this.cotizacionesRealizadas >= this.maxCotizaciones) {
+      this.modoRestringido = true;
+      this.activarModoSoloLectura();
+      this.mostrarAlertaLimite();
+      this.guardarEstado();
+    }
+  },
+  
+  activarModoSoloLectura() {
+    document.querySelectorAll('[contenteditable="true"]').forEach(el => {
+      el.setAttribute('contenteditable', 'false');
+      el.style.background = 'transparent';
+      el.style.outline = 'none';
+    });
+    
+    document.querySelectorAll('#editBtn, .btn-secondary').forEach(btn => {
+      if (!btn.onclick || !btn.onclick.toString().includes('export') && 
+          !btn.onclick.toString().includes('print') && 
+          !btn.onclick.toString().includes('guardar')) {
+        btn.style.display = 'none';
+      }
+    });
+    
+    const radialItems = document.querySelectorAll('.radial-menu .item');
+    radialItems.forEach(item => {
+      const action = item.dataset.action;
+      if (['edit', 'templates', 'watermark'].includes(action)) {
+        item.style.display = 'none';
+      }
+    });
+  },
+  
+  mostrarAlertaLimite() {
+    const alerta = document.createElement('div');
+    alerta.style.cssText = `
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #f59e0b;
+      color: white;
+      padding: 20px;
+      border-radius: 10px;
+      z-index: 10000;
+      text-align: center;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+      max-width: 400px;
+    `;
+    alerta.innerHTML = `
+      <h3 style="margin:0 0 10px 0">📊 Límite de Cotizaciones Alcanzado</h3>
+      <p style="margin:0 0 10px 0">Has utilizado las ${this.maxCotizaciones} cotizaciones incluidas en tu licencia.</p>
+      <p style="margin:0 0 15px 0"><strong>Puedes seguir generando cotizaciones, pero la personalización está deshabilitada.</strong></p>
+      <button onclick="this.parentElement.remove()" style="padding:8px 16px; background:white; color:#f59e0b; border:none; border-radius:5px; cursor:pointer; font-weight:600">Entendido</button>
+    `;
+    document.body.appendChild(alerta);
+    
+    setTimeout(() => {
+      if (alerta.parentElement) alerta.remove();
+    }, 8000);
+  },
+  
+  mostrarBanner() {
+    const banner = document.getElementById('licenseBanner');
+    if (this.modoRestringido) {
+      banner.innerHTML = `📊 MODO BÁSICO - Personalización deshabilitada | Cotizaciones realizadas: ${this.cotizacionesRealizadas}/${this.maxCotizaciones}`;
+      banner.className = 'license-banner warning';
+      banner.style.display = 'block';
+    } else if (this.cotizacionesRealizadas > this.maxCotizaciones * 0.8) {
+      const remaining = this.maxCotizaciones - this.cotizacionesRealizadas;
+      banner.innerHTML = `⚠️ Te quedan ${remaining} cotizaciones | Total: ${this.cotizacionesRealizadas}/${this.maxCotizaciones}`;
+      banner.className = 'license-banner';
+      banner.style.display = 'block';
+    } else if (this.cotizacionesRealizadas > 0) {
+      banner.innerHTML = `📊 Cotizaciones realizadas: ${this.cotizacionesRealizadas}/${this.maxCotizaciones}`;
+      banner.className = 'license-banner';
+      banner.style.display = 'block';
+    } else {
+      banner.style.display = 'none';
+    }
+  },
+  
+  guardarEstado() {
+    localStorage.setItem('cotizador_license', JSON.stringify({
+      cotizacionesRealizadas: this.cotizacionesRealizadas,
+      modoRestringido: this.modoRestringido
+    }));
+  },
+  
+  actualizarEstado() {
+    if (this.modoRestringido) {
+      this.activarModoSoloLectura();
+    }
+  }
+};
+
+// ============================
+// CORE APP
+// ============================
+const APP = {
+  numeroActual: 100,
+  prefix: 'COT-',
+  editMode: false,
+  catalog: [],
+  templates: {},
+  currentTemplate: 'default',
+  designs: [],
+  currentDesign: null
+};
+
+// ============================
+// NUEVAS FUNCIONES MEJORADAS
+// ============================
+
+// CATÁLOGO DEMO PRE-CARGADO
+function initDemoCatalog() {
+  if (APP.catalog.length === 0) {
+    APP.catalog = [
+      { name:"Asistente de voz inteligente", category:"Equipos y dispositivos", price:0, iva:true },
+      { name:"Foco inteligente", category:"Iluminación y apagadores", price:0, iva:true },
+      { name:"Apagador inteligente", category:"Iluminación y apagadores", price:0, iva:true },
+      { name:"Contacto / tomacorriente inteligente", category:"Contactos y conectores", price:0, iva:true },
+      { name:"Conector inteligente", category:"Contactos y conectores", price:0, iva:true },
+      { name:"Cámara WiFi interior", category:"Cámaras y seguridad", price:0, iva:true },
+      { name:"Cámara WiFi exterior", category:"Cámaras y seguridad", price:0, iva:true },
+      { name:"Videoportero inteligente", category:"Alarmas y videoporteros", price:0, iva:true },
+      { name:"Sensor de movimiento", category:"Sensores", price:0, iva:true },
+      { name:"Sensor de puerta / ventana", category:"Sensores", price:0, iva:true },
+      { name:"Cerradura inteligente", category:"Cerraduras y accesos", price:0, iva:true },
+      { name:"Control WiFi para minisplit / IR", category:"Climatización", price:0, iva:true },
+      { name:"Controlador inteligente para ventilador", category:"Climatización", price:0, iva:true },
+      { name:"Motor para persiana", category:"Equipos y dispositivos", price:0, iva:true },
+      { name:"Router / punto de acceso", category:"Redes e internet", price:0, iva:true },
+      { name:"Cableado y canalización", category:"Materiales y accesorios", price:0, iva:true },
+      { name:"Fuente de alimentación / adaptador", category:"Materiales y accesorios", price:0, iva:true },
+      { name:"Instalación y montaje", category:"Instalación y mano de obra", price:0, iva:true },
+      { name:"Configuración de aplicación y dispositivos", category:"Configuración y automatización", price:0, iva:true },
+      { name:"Programación de escenas y rutinas", category:"Configuración y automatización", price:0, iva:true },
+      { name:"Diagnóstico de compatibilidad", category:"Diagnóstico y visita técnica", price:0, iva:true },
+      { name:"Visita técnica", category:"Diagnóstico y visita técnica", price:0, iva:true },
+      { name:"Traslado / recolección de equipo", category:"Traslado y recolección", price:0, iva:true }
+    ];
+    renderCatalog();
+    updateStats();
+  }
+}
+
+// SISTEMA DE AYUDA CONTEXTUAL
+function showHelp(topic) {
+  const helpMessages = {
+    samu: "El botón SAMU es tu centro de control. Mantenlo presionado para moverlo, haz clic para abrir el menú radial con todas las funciones.",
+    design3d: "Usa el diseño 3D para visualizar proyectos complejos. Puedes agregar muebles, cargar imágenes o usar plantillas predefinidas.",
+    voice: "El dictado por voz funciona mejor en Chrome. Di 'agregar producto [nombre] cantidad [número] precio [número]'",
+    scan: "La digitalización ofrece captura y lectura asistida; revisa los datos detectados antes de aplicarlos a la cotización."
+  };
+  
+  mostrarNotif(helpMessages[topic] || "Consulta la documentación completa", "info");
+}
+
+// SISTEMA DE ESTADÍSTICAS
+LICENSE.verificarLimite=LICENSE.mostrarBanner=function(){};
+LICENSE.init=function(){try{this.cotizacionesRealizadas=JSON.parse(localStorage.getItem("cotizador_license")||"{}").cotizacionesRealizadas||0}catch(e){} updateStats()};
+function updateStats() {
+  document.getElementById('statsCount').textContent = LICENSE.cotizacionesRealizadas;
+  document.getElementById('catalogCount').textContent = APP.catalog.length;
+  document.getElementById('designsCount').textContent = APP.designs.length;
+}
+
+// SISTEMA DE COPIA DE SEGURIDAD AUTOMÁTICA
+function setupAutoBackup() {
+  setInterval(() => {
+    const backupData = {
+      appState: APP,
+      designs: APP.designs,
+      catalog: APP.catalog,
+      timestamp: new Date().toISOString()
+    };
+    localStorage.setItem('cotizador_v2_backup', JSON.stringify(backupData));
+  }, 30000); // Respaldo adicional cada 30 segundos
+  
+  // Restaurar backup si existe
+  const backup = localStorage.getItem('cotizador_v2_backup');
+  if (backup) {
+    console.log("✓ Backup disponible del último guardado");
+  }
+}
+
+// ============================
+// INICIALIZACIÓN PRINCIPAL MEJORADA
+// ============================
+document.addEventListener('DOMContentLoaded', () => {
+  if (verificarActivacionNecesaria()) {
+    // MODO DEMO MEJORADO
+    initDemoCatalog();
+    mostrarNotif("🔰 Modo DEMO activado - Funciones limitadas", "info");
+    // No mostrar modal inmediatamente, permitir exploración
+    setTimeout(mostrarModalActivacion, 5000);
+  } else {
+    try {
+      LICENSE.init();
+      document.getElementById('fecha').textContent = new Date().toLocaleDateString('es-MX', {year:'numeric',month:'long',day:'numeric'});
+      updateFolio();
+      setupSamu();
+      setupTableLogic();
+      renderCatalog();
+      calcularTotales();
+      loadState();
+      renderCatalog();
+      loadTemplate();
+      initDesignSystem();
+      setupLogoControls();
+      restoreQuoteForm();
+      setupAutosave();
+      setupAutoBackup(); // Respaldo periódico adicional
+      updateStats(); // Inicializar estadísticas
+      
+      document.getElementById('licenseKeyInput')?.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+          activarLicencia();
+        }
+      });
+      
+    } catch (error) {
+      console.error('❌ Error crítico al iniciar aplicación:', error);
+      mostrarNotif('Error al iniciar la aplicación', 'warning');
+    }
+  }
+});
+
+// ============================
+// SISTEMA DE DISEÑO 3D
+// ============================
+
+function initDesignSystem() {
+  // Inicializar el sistema de diseño 3D
+  const savedDesigns = localStorage.getItem('cotizador_v2_designs');
+  if (savedDesigns) {
+    APP.designs = JSON.parse(savedDesigns);
+  }
+  
+  // Verificar si hay un diseño actual
+  const currentDesign = localStorage.getItem('cotizador_v2_current_design');
+  if (currentDesign) {
+    APP.currentDesign = JSON.parse(currentDesign);
+    showDesignVisualization();
+  }
+  updateStats(); // Actualizar estadísticas
+}
+
+function toggleDesign3dPanel() {
+  document.getElementById('design3dPanel').classList.toggle('open');
+}
+
+function addDesignObject(type) {
+  const objects = {
+    'table': { name: 'Mesa', icon: '🪑', price: 2500 },
+    'chair': { name: 'Silla', icon: '🪑', price: 800 },
+    'cabinet': { name: 'Gabinete', icon: '🗄️', price: 4200 },
+    'shelf': { name: 'Estante', icon: '📚', price: 1800 }
+  };
+  
+  const obj = objects[type];
+  if (!obj) return;
+  
+  // Crear diseño simple
+  const design = {
+    id: Date.now(),
+    type: type,
+    name: obj.name,
+    objects: [obj],
+    total: obj.price,
+    timestamp: new Date().toISOString()
+  };
+  
+  APP.currentDesign = design;
+  updateDesignPreview();
+  mostrarNotif(`✅ ${obj.name} agregado al diseño`, 'success');
+}
+
+function uploadDesignImage() {
+  document.getElementById('designImageInput').click();
+}
+
+document.getElementById('designImageInput').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    // Crear diseño con imagen
+    const design = {
+      id: Date.now(),
+      type: 'custom',
+      name: 'Diseño Personalizado',
+      image: e.target.result,
+      objects: [],
+      total: 0,
+      timestamp: new Date().toISOString()
+    };
+    
+    APP.currentDesign = design;
+    updateDesignPreview();
+    mostrarNotif('✅ Imagen cargada al diseño', 'success');
+  };
+  reader.readAsDataURL(file);
+});
+
+function captureDesignPhoto() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    mostrarNotif('❌ La cámara no está disponible', 'warning');
+    return;
+  }
+  
+  mostrarNotif('📷 Preparando cámara para captura...', 'info');
+  
+  // Simulación de captura de foto
+  setTimeout(() => {
+    const design = {
+      id: Date.now(),
+      type: 'photo',
+      name: 'Foto del Diseño',
+      image: 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22400%22%20height%3D%22300%22%3E%3Crect%20width%3D%22100%25%22%20height%3D%22100%25%22%20rx%3D%2212%22%20fill%3D%22%23eee%22/%3E%3Ctext%20x%3D%2250%25%22%20y%3D%2255%25%22%20font-family%3D%22sans-serif%22%20font-size%3D%2224%22%20text-anchor%3D%22middle%22%20fill%3D%22%23666%22%3EFoto%20del%20dise%C3%B1o%3C/text%3E%3C/svg%3E',
+      objects: [],
+      total: 0,
+      timestamp: new Date().toISOString()
+    };
+    
+    APP.currentDesign = design;
+    updateDesignPreview();
+    mostrarNotif('✅ Foto capturada y agregada al diseño', 'success');
+  }, 2000);
+}
+
+function loadDesignTemplate(template) {
+  const templates = {
+    'modern-kitchen': {
+      name: 'Cocina Moderna',
+      objects: [
+        { name: 'Mesa de Cocina', icon: '🪑', price: 3200 },
+        { name: 'Sillas x4', icon: '🪑', price: 3200 },
+        { name: 'Gabinetes', icon: '🗄️', price: 8500 },
+        { name: 'Estantes', icon: '📚', price: 2800 }
+      ],
+      total: 17700
+    },
+    'office-setup': {
+      name: 'Oficina Ejecutiva',
+      objects: [
+        { name: 'Escritorio Ejecutivo', icon: '🪑', price: 5200 },
+        { name: 'Silla Ejecutiva', icon: '🪑', price: 3800 },
+        { name: 'Estantería', icon: '📚', price: 4200 }
+      ],
+      total: 13200
+    },
+    'wardrobe': {
+      name: 'Clóset Empotrado',
+      objects: [
+        { name: 'Estructura Principal', icon: '🗄️', price: 6800 },
+        { name: 'Puertas Corredizas', icon: '🚪', price: 4200 },
+        { name: 'Cajones x6', icon: '📦', price: 2800 },
+        { name: 'Espejos', icon: '🪞', price: 1500 }
+      ],
+      total: 15300
+    },
+    'bookshelf': {
+      name: 'Librero Clásico',
+      objects: [
+        { name: 'Estructura Madera', icon: '📚', price: 3800 },
+        { name: 'Estantes x5', icon: '📚', price: 2200 },
+        { name: 'Puertas Vidrio', icon: '🚪', price: 2800 }
+      ],
+      total: 8800
+    }
+  };
+  
+  const templateData = templates[template];
+  if (!templateData) return;
+  
+  const design = {
+    id: Date.now(),
+    type: 'template',
+    name: templateData.name,
+    objects: templateData.objects,
+    total: templateData.total,
+    timestamp: new Date().toISOString()
+  };
+  
+  APP.currentDesign = design;
+  updateDesignPreview();
+  mostrarNotif(`✅ Plantilla "${templateData.name}" cargada`, 'success');
+}
+
+function updateDesignPreview() {
+  const placeholder = document.getElementById('design3dPlaceholder');
+  const canvas = document.getElementById('designCanvas');
+  
+  if (APP.currentDesign) {
+    placeholder.style.display = 'none';
+    canvas.style.display = 'block';
+    
+    // Simular visualización 3D
+    const ctx = canvas.getContext('2d');
+    const width = canvas.offsetWidth;
+    const height = canvas.offsetHeight;
+    
+    // Ajustar tamaño del canvas
+    canvas.width = width;
+    canvas.height = height;
+    
+    // Dibujar fondo
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, width, height);
+    
+    // Dibujar título
+    ctx.fillStyle = '#1f2937';
+    ctx.font = 'bold 16px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText(APP.currentDesign.name, width/2, 30);
+    
+    // Dibujar objetos
+    let y = 60;
+    APP.currentDesign.objects.forEach((obj, index) => {
+      ctx.fillStyle = '#3b82f6';
+      ctx.font = '14px Arial';
+      ctx.textAlign = 'left';
+      ctx.fillText(`${obj.icon} ${obj.name} - $${obj.price}`, 20, y);
+      y += 25;
+    });
+    
+    // Dibujar total
+    ctx.fillStyle = '#10b981';
+    ctx.font = 'bold 16px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText(`Total: $${APP.currentDesign.total}`, width/2, height - 20);
+    
+    // Mostrar sección de visualización
+    showDesignVisualization();
+  }
+}
+
+function clearDesignCanvas() {
+  APP.currentDesign = null;
+  document.getElementById('design3dPlaceholder').style.display = 'flex';
+  document.getElementById('designCanvas').style.display = 'none';
+  hideDesignVisualization();
+  mostrarNotif('🧹 Diseño limpiado', 'success');
+}
+
+function saveDesignToQuote() {
+  if (!APP.currentDesign) {
+    mostrarNotif('❌ No hay diseño para guardar', 'warning');
+    return;
+  }
+  
+  // Guardar diseño actual
+  APP.designs.push(APP.currentDesign);
+  localStorage.setItem('cotizador_v2_designs', JSON.stringify(APP.designs));
+  localStorage.setItem('cotizador_v2_current_design', JSON.stringify(APP.currentDesign));
+  
+  toggleDesign3dPanel();
+  mostrarNotif('✅ Diseño guardado en la cotización', 'success');
+  updateStats(); // Actualizar estadísticas
+}
+
+function showDesignVisualization() {
+  const section = document.getElementById('designVisualization');
+  const preview3d = document.getElementById('designPreview3d');
+  const specs = document.getElementById('designSpecs');
+  
+  if (APP.currentDesign) {
+    section.style.display = 'block';
+    
+    // Actualizar vista 3D
+    preview3d.innerHTML = `
+      <div style="text-align:center; padding:20px;">
+        <div style="font-size:48px; margin-bottom:10px;">🎨</div>
+        <h4 style="margin:0 0 10px 0;">${APP.currentDesign.name}</h4>
+        <p style="color:var(--muted); margin:0;">${APP.currentDesign.objects.length} objetos</p>
+        <p style="color:var(--primary); font-weight:bold; margin:10px 0 0 0;">Total: $${APP.currentDesign.total}</p>
+      </div>
+    `;
+    
+    // Actualizar especificaciones
+    let specsHTML = '<div style="padding:10px;">';
+    APP.currentDesign.objects.forEach(obj => {
+      specsHTML += `
+        <div style="display:flex; justify-content:space-between; margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid #e6eef8;">
+          <span>${obj.icon} ${obj.name}</span>
+          <span style="font-weight:bold;">$${obj.price}</span>
+        </div>
+      `;
+    });
+    specsHTML += `</div>`;
+    specs.innerHTML = specsHTML;
+  }
+}
+
+function hideDesignVisualization() {
+  document.getElementById('designVisualization').style.display = 'none';
+}
+
+function toggleDesignView() {
+  const section = document.getElementById('designVisualization');
+  const button = document.querySelector('.design-header button');
+  
+  if (section.style.display === 'none') {
+    section.style.display = 'block';
+    button.textContent = '👁️ Ocultar';
+  } else {
+    section.style.display = 'none';
+    button.textContent = '👁️ Mostrar';
+  }
+}
+
+function exportDesign() {
+  if (!APP.currentDesign) {
+    mostrarNotif('❌ No hay diseño para exportar', 'warning');
+    return;
+  }
+  
+  const dataStr = JSON.stringify(APP.currentDesign, null, 2);
+  const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+  
+  const linkElement = document.createElement('a');
+  linkElement.setAttribute('href', dataUri);
+  linkElement.setAttribute('download', `diseno-${APP.currentDesign.name.toLowerCase().replace(/\s+/g, '-')}.json`);
+  linkElement.click();
+  
+  mostrarNotif('📤 Diseño exportado correctamente', 'success');
+}
+
+function addDesignToProducts() {
+  if (!APP.currentDesign) {
+    mostrarNotif('❌ No hay diseño para agregar', 'warning');
+    return;
+  }
+  
+  // Agregar el diseño como producto en la tabla
+  const tbody = document.getElementById('tbody');
+  const row = tbody.insertRow();
+  row.innerHTML = `
+    <td><input type="text" value="${APP.currentDesign.name} - Diseño Personalizado"></td>
+    <td><input type="number" class="cantidad" value="1" min="1"></td>
+    <td><input type="number" class="precio" value="${APP.currentDesign.total}" min="0" step="0.01"></td>
+    <td style="text-align:center"><input type="checkbox" class="iva" checked></td>
+    <td class="row-total">${formatear(APP.currentDesign.total)}</td>
+  `;
+  
+  calcularTotales();
+  mostrarNotif(`✅ Diseño "${APP.currentDesign.name}" agregado a productos`, 'success');
+}
+
+// ============================
+// FUNCIONES DE LA APLICACIÓN EXISTENTES
+// ============================
+
+/* ---------- folio ---------- */
+function updateFolio(){ 
+  document.getElementById('folio').textContent = APP.prefix + String(APP.numeroActual).padStart(5,'0'); 
+}
+
+/* ---------- utilities ---------- */
+function mostrarNotif(msg, type='success'){ 
+  const n = document.getElementById('notification'); 
+  n.textContent = msg; 
+  n.className = 'notification ' + type + ' show'; 
+  setTimeout(()=> n.classList.remove('show'), 3000); 
+}
+
+
+/* ---------- LOGOTIPO PERSONALIZABLE ---------- */
+function setupLogoControls(){
+  const input=document.getElementById('logoInput');
+  const img=document.getElementById('logoImg');
+  if(!input || !img) return;
+  const saved=localStorage.getItem('cotizador_v2_logo');
+  if(saved){ img.src=saved; img.style.display='block'; }
+  input.addEventListener('change',()=>{
+    const file=input.files && input.files[0];
+    if(!file) return;
+    if(!file.type.startsWith('image/')){ mostrarNotif('Selecciona un archivo de imagen válido','warning'); return; }
+    if(file.size>5*1024*1024){ mostrarNotif('La imagen debe pesar menos de 5 MB','warning'); input.value=''; return; }
+    const reader=new FileReader();
+    reader.onload=()=>{
+      const source=new Image();
+      source.onload=()=>{
+        const scale=Math.min(1,1200/source.width,500/source.height);
+        const canvas=document.createElement('canvas');
+        canvas.width=Math.max(1,Math.round(source.width*scale));
+        canvas.height=Math.max(1,Math.round(source.height*scale));
+        const ctx=canvas.getContext('2d');
+        ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(source,0,0,canvas.width,canvas.height);
+        const compact=canvas.toDataURL('image/jpeg',0.86);
+        img.src=compact; img.style.display='block';
+        try{ localStorage.setItem('cotizador_v2_logo',compact); }
+        catch(e){ mostrarNotif('Imagen aplicada, pero el navegador no tuvo espacio para guardarla. Usa una imagen más ligera.','warning'); return; }
+        mostrarNotif('Logotipo actualizado y guardado','success');
+        autosaveQuote();
+      };
+      source.onerror=()=>mostrarNotif('No se pudo procesar la imagen','warning');
+      source.src=reader.result;
+    };
+    reader.onerror=()=>mostrarNotif('No se pudo leer la imagen','warning');
+    reader.readAsDataURL(file);
+  });
+}
+
+/* ---------- AUTOGUARDADO REAL CADA 5 SEGUNDOS ---------- */
+function quoteFieldKey(el,root){
+  if(el.id) return 'id:'+el.id;
+  if(el.dataset && el.dataset.biz){
+    const same=Array.from(root.querySelectorAll('[data-biz="'+el.dataset.biz+'"]')).filter(x=>!x.closest('#tbody'));
+    return 'biz:'+el.dataset.biz+':'+same.indexOf(el);
+  }
+  const all=Array.from(root.querySelectorAll('input:not([type=file]),textarea,[contenteditable="true"]')).filter(x=>!x.closest('#tbody'));
+  return 'field:'+el.tagName+':'+all.indexOf(el);
+}
+function quoteFields(root){
+  return Array.from(root.querySelectorAll('input:not([type=file]),textarea,[contenteditable="true"]')).filter(el=>!el.closest('#tbody'));
+}
+function syncClienteAceptado(){
+  const c=document.getElementById('cliente'), a=document.getElementById('clienteAceptado');
+  if(c && a) a.textContent=c.textContent.trim()||'Nombre del Cliente';
+}
+function captureQuoteForm(){
+  const root=document.getElementById('mainContainer');
+  syncClienteAceptado();
+  return {
+    version:'2.1.2',
+    appState:APP,
+    fields:quoteFields(root).map(el=>({
+      key:quoteFieldKey(el,root),tag:el.tagName,type:el.type||'',value:el.value,html:el.isContentEditable?el.innerHTML:null,checked:el.type==='checkbox'?el.checked:null
+    })),
+    rows:Array.from(document.querySelectorAll('#tbody tr')).map(tr=>({
+      description:tr.cells[0]?.querySelector('input')?.value||'',
+      quantity:tr.cells[1]?.querySelector('input')?.value||'1',
+      price:tr.cells[2]?.querySelector('input')?.value||'0',
+      iva:!!tr.cells[3]?.querySelector('input')?.checked
+    })),
+    savedAt:new Date().toISOString()
+  };
+}
+function restoreQuoteForm(){
+  try{
+    const raw=localStorage.getItem('cotizador_v2_autosave');
+    if(!raw) return;
+    const data=JSON.parse(raw);
+    if(data.appState && typeof data.appState==='object') Object.assign(APP,data.appState);
+    const root=document.getElementById('mainContainer');
+    // 1) Rebuild product rows first, separately from other fields
+    if(Array.isArray(data.rows) && data.rows.length){
+      const tbody=document.getElementById('tbody');
+      tbody.innerHTML='';
+      data.rows.forEach(r=>{
+        const tr=tbody.insertRow();
+        tr.innerHTML=`<td><input type="text"></td><td><input type="number" class="cantidad" min="1"></td><td><input type="number" class="precio" min="0" step="0.01"></td><td style="text-align:center"><input type="checkbox" class="iva"></td><td class="row-total">$0.00</td>`;
+        tr.cells[0].querySelector('input').value=r.description;
+        tr.cells[1].querySelector('input').value=r.quantity;
+        tr.cells[2].querySelector('input').value=r.price;
+        tr.cells[3].querySelector('input').checked=r.iva;
+      });
+    }
+    // 2) Restore non-row fields by stable key (legacy index autosave: map only fields with ids/biz safely, skip row-contaminated indexes)
+    const byKey={};
+    quoteFields(root).forEach(el=>{ byKey[quoteFieldKey(el,root)]=el; });
+    (data.fields||[]).forEach(item=>{
+      let el=item.key?byKey[item.key]:null;
+      if(!el) return; // do not apply legacy positional fields; old autosave is preserved, not deleted
+      if(el.isContentEditable && item.html!==null) el.innerHTML=item.html;
+      else if(el.type==='checkbox') el.checked=!!item.checked;
+      else if('value' in el && item.value!==undefined) el.value=item.value;
+    });
+    syncClienteAceptado();
+    updateFolio(); calcularTotales(); renderCatalog(); updateStats();
+  }catch(err){ console.warn('No se pudo restaurar el autoguardado',err); }
+}
+function autosaveQuote(){
+  try{
+    localStorage.setItem('cotizador_v2_state',JSON.stringify(APP));
+    localStorage.setItem('cotizador_v2_autosave',JSON.stringify(captureQuoteForm()));
+    const stamp=document.getElementById('autosaveStatus');
+    if(stamp) stamp.textContent='Guardado automático: '+new Date().toLocaleTimeString('es-MX');
+  }catch(err){ console.warn('Error de autoguardado',err); }
+}
+function setupAutosave(){
+  const root=document.getElementById('mainContainer');
+  if(!root) return;
+  let dirty=true;
+  const mark=()=>{dirty=true;};
+  root.addEventListener('input',mark);
+  document.getElementById('cliente')?.addEventListener('input',syncClienteAceptado);
+  root.addEventListener('change',mark);
+  root.addEventListener('keyup',mark);
+  setInterval(()=>{ if(dirty){ autosaveQuote(); dirty=false; } },5000);
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden && dirty){autosaveQuote();dirty=false;} });
+  window.addEventListener('beforeunload',autosaveQuote);
+}
+
+/* ---------- save/load ---------- */
+function guardar(){ 
+  LICENSE.registrarUso();
+  APP.numeroActual++; 
+  updateFolio(); 
+  mostrarNotif('✅ Cotización guardada', 'success'); 
+  localStorage.setItem('cotizador_v2_state', JSON.stringify(APP)); 
+  updateStats(); // Actualizar estadísticas
+}
+
+function loadState(){ 
+  const saved = localStorage.getItem('cotizador_v2_state'); 
+  if(saved){ 
+    try{ 
+      Object.assign(APP, JSON.parse(saved)); 
+      updateFolio(); 
+      updateStats(); // Actualizar estadísticas
+    }catch(e){
+      console.warn('Error cargando estado:', e);
+    } 
+  } 
+}
+
+/* ---------- table operations ---------- */
+function agregarFila(){ 
+  const tbody = document.getElementById('tbody'); 
+  const row = tbody.insertRow(); 
+  row.innerHTML = `<td><input type="text" placeholder="Descripción"></td><td><input type="number" class="cantidad" value="1" min="1"></td><td><input type="number" class="precio" value="0" min="0" step="0.01"></td><td style="text-align:center"><input type="checkbox" class="iva" checked></td><td class="row-total">$0.00</td>`; 
+  calcularTotales(); 
+  mostrarNotif('✅ Fila agregada','success'); 
+}
+
+function duplicarUltima(){ 
+  const tbody = document.getElementById('tbody'); 
+  if(tbody.rows.length){ 
+    const last = tbody.rows[tbody.rows.length-1]; 
+    const clone = last.cloneNode(true); 
+    tbody.appendChild(clone); 
+    calcularTotales(); 
+  mostrarNotif('✅ Fila duplicada','success'); 
+  }
+}
+
+function eliminarUltima(){ 
+  const tbody = document.getElementById('tbody'); 
+  if(tbody.rows.length>1){ 
+    tbody.deleteRow(-1); 
+    calcularTotales(); 
+    mostrarNotif('✅ Fila eliminada','success'); 
+  } else {
+    mostrarNotif('⚠️ No puedes eliminar la última fila','warning'); 
+  }
+}
+
+function calcularTotales(){ 
+  let subG=0, subE=0; 
+  document.querySelectorAll('#tbody tr').forEach(row=>{ 
+    const cant = parseFloat(row.querySelector('.cantidad').value)||0; 
+    const prec = parseFloat(row.querySelector('.precio').value)||0; 
+    const iva = row.querySelector('.iva').checked; 
+    const total = cant*prec; 
+    row.querySelector('.row-total').textContent = formatear(total); 
+    if(iva) subG+=total; else subE+=total; 
+  }); 
+  const subtotal = subG+subE; 
+  const desc = parseFloat(document.getElementById('descuento').value)||0; 
+  const descMonto = subtotal*(desc/100); 
+  const ivaPct = parseFloat(document.getElementById('iva').value)||0; 
+  const ivaMonto = subG*(1-desc/100)*(ivaPct/100); 
+  document.getElementById('subtotalGravado').textContent = formatearNum(subG); 
+  document.getElementById('subtotalExento').textContent = formatearNum(subE); 
+  document.getElementById('descuentoMonto').textContent = formatearNum(descMonto); 
+  document.getElementById('ivaMonto').textContent = formatearNum(ivaMonto); 
+  document.getElementById('total').textContent = formatearNum(subtotal - descMonto + ivaMonto); 
+}
+
+function formatearNum(n){ 
+  return Number(n||0).toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2}); 
+}
+
+function formatear(n){ 
+  return '$' + formatearNum(n); 
+}
+
+function setupTableLogic(){ 
+  document.addEventListener('input', (e)=>{ 
+    if(e.target.matches('.cantidad, .precio, #descuento, #iva')) calcularTotales(); 
+  }); 
+  document.addEventListener('change',(e)=>{ 
+    if(e.target.matches('.iva')) calcularTotales(); 
+  }); 
+}
+
+// ============================
+// SISTEMA DE DIGITALIZACIÓN (OCR Y VOZ) MEJORADO
+// ============================
+
+/* ---------- scan panel ---------- */
+function toggleScanPanel(){ 
+  document.getElementById('scanPanel').classList.toggle('open'); 
+}
+
+function startCameraScan() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    mostrarNotif('❌ La cámara no está disponible en este dispositivo', 'warning');
+    return;
+  }
+  
+  mostrarNotif('📷 Iniciando cámara para escaneo...', 'info');
+  
+  // Simulación de escaneo por cámara
+  setTimeout(() => {
+    document.getElementById('scanPreview').innerHTML = `
+      <div style="text-align:center; padding:20px;">
+        <div style="font-size:48px; margin-bottom:15px;">📷</div>
+        <h4>Modo Cámara Activado</h4>
+        <p style="color:var(--muted); margin-bottom:15px;">Apunta la cámara hacia el documento</p>
+        <button class="btn btn-primary" onclick="simulateCameraCapture()">Capturar Imagen</button>
+      </div>
+    `;
+  }, 1000);
+}
+
+function simulateCameraCapture() {
+  mostrarNotif('📸 Imagen capturada, procesando...', 'info');
+  
+  // Simulación de procesamiento de imagen
+  setTimeout(() => {
+    processScannedImage({
+      cliente: "Empresa Ejemplo S.A. de C.V.",
+      productos: [
+        { concepto: "Instalación sistema CCTV", cantidad: 1, precio: 8500, iva: true },
+        { concepto: "Cámaras de seguridad 4K", cantidad: 8, precio: 1200, iva: true }
+      ],
+      total: 18100
+    });
+  }, 2000);
+}
+
+function openFileScanner() {
+  document.getElementById('scanFileInput').click();
+}
+
+document.getElementById('scanFileInput').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  
+  mostrarNotif('📄 Procesando archivo...', 'info');
+  
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    // Simulación de procesamiento OCR
+    setTimeout(() => {
+      processScannedImage({
+        cliente: "Cliente desde Archivo",
+        productos: [
+          { concepto: "Servicio de instalación", cantidad: 1, precio: 5000, iva: true },
+          { concepto: "Materiales varios", cantidad: 1, precio: 3200, iva: true }
+        ],
+        total: 8200
+      });
+    }, 1500);
+  };
+  reader.readAsDataURL(file);
+});
+
+function processScannedImage(data) {
+  document.getElementById('scanPreview').innerHTML = `
+    <div style="text-align:center; padding:20px;">
+      <div style="font-size:48px; margin-bottom:15px;">✅</div>
+      <h4>Documento Procesado</h4>
+      <p style="color:var(--muted);">Se detectaron ${data.productos.length} productos</p>
+    </div>
+  `;
+  
+  // Mostrar resultados
+  let fieldsHTML = `
+    <div class="detected-field">
+      <label>Cliente</label>
+      <input type="text" value="${data.cliente}" id="scannedCliente">
+    </div>
+  `;
+  
+  data.productos.forEach((producto, index) => {
+    fieldsHTML += `
+      <div class="detected-field">
+        <label>Producto ${index + 1}</label>
+        <input type="text" value="${producto.concepto}" id="scannedProducto${index}">
+        <div style="display:flex; gap:10px; margin-top:5px;">
+          <input type="number" value="${producto.cantidad}" placeholder="Cant." style="width:60px;">
+          <input type="number" value="${producto.precio}" placeholder="Precio" style="flex:1;">
+          <input type="checkbox" ${producto.iva ? 'checked' : ''} style="align-self:center;">
+        </div>
+      </div>
+    `;
+  });
+  
+  document.getElementById('detectedFields').innerHTML = fieldsHTML;
+  document.getElementById('scanResults').style.display = 'block';
+}
+
+function applyScannedData() {
+  const cliente = document.getElementById('scannedCliente').value;
+  if (cliente) {
+    document.getElementById('cliente').textContent = cliente;
+  }
+  
+  // Aplicar productos detectados
+  const scannedProducts = document.querySelectorAll('#detectedFields .detected-field');
+  scannedProducts.forEach((field, index) => {
+    if (index > 0) { // Saltar el campo de cliente
+      const concepto = field.querySelector('input[type="text"]').value;
+      const cantidad = field.querySelector('input[type="number"]:first-child').value;
+      const precio = field.querySelector('input[type="number"]:last-child').value;
+      const iva = field.querySelector('input[type="checkbox"]').checked;
+      
+      if (concepto && cantidad && precio) {
+        if (index === 1) {
+          // Actualizar primera fila existente
+          const firstRow = document.querySelector('#tbody tr:first-child');
+          firstRow.querySelector('input[type="text"]').value = concepto;
+          firstRow.querySelector('.cantidad').value = cantidad;
+          firstRow.querySelector('.precio').value = precio;
+          firstRow.querySelector('.iva').checked = iva;
+        } else {
+          // Agregar nuevas filas
+          agregarFila();
+          const newRow = document.querySelector('#tbody tr:last-child');
+          newRow.querySelector('input[type="text"]').value = concepto;
+          newRow.querySelector('.cantidad').value = cantidad;
+          newRow.querySelector('.precio').value = precio;
+          newRow.querySelector('.iva').checked = iva;
+        }
+      }
+    }
+  });
+  
+  calcularTotales();
+  toggleScanPanel();
+  mostrarNotif('✅ Datos aplicados correctamente', 'success');
+}
+
+// ============================
+// SISTEMA DE VOZ A TEXTO MEJORADO
+// ============================
+let recognition = null;
+let isListening = false;
+
+function startVoiceInput() {
+  if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+    mostrarNotif('❌ El reconocimiento de voz no está disponible en tu navegador', 'warning');
+    return;
+  }
+  
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SpeechRecognition();
+  recognition.continuous = false;
+  recognition.interimResults = true;
+  recognition.lang = 'es-MX';
+  
+  recognition.onstart = function() {
+    isListening = true;
+    document.getElementById('voiceRecording').style.display = 'flex';
+    mostrarNotif('🎤️ Escuchando... Habla ahora', 'info');
+  };
+  
+  recognition.onresult = function(event) {
+    let finalTranscript = '';
+    let interimTranscript = '';
+    
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const transcript = event.results[i][0].transcript;
+      if (event.results[i].isFinal) {
+        finalTranscript += transcript;
+      } else {
+        interimTranscript += transcript;
+      }
+    }
+    
+    if (finalTranscript) {
+      processVoiceCommand(finalTranscript);
+    }
+  };
+  
+  recognition.onerror = function(event) {
+    console.error('Error en reconocimiento de voz:', event.error);
+    stopVoiceRecording();
+    mostrarNotif('❌ Error en el reconocimiento de voz', 'warning');
+  };
+  
+  recognition.onend = function() {
+    stopVoiceRecording();
+  };
+  
+  recognition.start();
+}
+
+function startVoiceInputForTable() {
+  mostrarNotif('🎤️ Di "agregar producto [nombre] cantidad [número] precio [número]" o "ayuda" para más comandos', 'info');
+  startVoiceInput();
+}
+
+// COMANDOS DE VOZ EXPANDIDOS
+function processVoiceCommand(transcript) {
+  const lowerTranscript = transcript.toLowerCase();
+  
+  // Comandos expandidos
+  if (lowerTranscript.includes('nueva cotización') || lowerTranscript.includes('reiniciar')) {
+    if (confirm('¿Estás seguro de que quieres reiniciar la cotización actual?')) {
+      reiniciarCotizacion();
+    }
+    return;
+  }
+  
+  // Comando existente para agregar producto
+  if (lowerTranscript.includes('agregar producto') || lowerTranscript.includes('añadir producto')) {
+    const productoMatch = transcript.match(/agregar producto (.+?) cantidad (\d+) precio (\d+)/i) || 
+                         transcript.match(/añadir producto (.+?) cantidad (\d+) precio (\d+)/i);
+    
+    if (productoMatch) {
+      const concepto = productoMatch[1].trim();
+      const cantidad = parseInt(productoMatch[2]);
+      const precio = parseFloat(productoMatch[3]);
+      
+      agregarFila();
+      const newRow = document.querySelector('#tbody tr:last-child');
+      newRow.querySelector('input[type="text"]').value = concepto;
+      newRow.querySelector('.cantidad').value = cantidad;
+      newRow.querySelector('.precio').value = precio;
+      
+      calcularTotales();
+      mostrarNotif(`✅ Producto "${concepto}" agregado`, 'success');
+    }
+  }
+  
+  // Comando para cliente
+  else if (lowerTranscript.includes('cliente')) {
+    const clienteMatch = transcript.match(/cliente (.+)/i);
+    if (clienteMatch) {
+      const cliente = clienteMatch[1].trim();
+      document.getElementById('cliente').textContent = cliente;
+      mostrarNotif(`✅ Cliente establecido: ${cliente}`, 'success');
+    }
+  }
+  
+  // Comando para descuento
+  else if (lowerTranscript.includes('descuento')) {
+    const descuentoMatch = transcript.match(/descuento (\d+)/i);
+    if (descuentoMatch) {
+      const descuento = parseInt(descuentoMatch[1]);
+      document.getElementById('descuento').value = descuento;
+      calcularTotales();
+      mostrarNotif(`✅ Descuento establecido: ${descuento}%`, 'success');
+    }
+  }
+  
+  // Nuevos comandos
+  else if (lowerTranscript.includes('ayuda') || lowerTranscript.includes('qué puedo hacer')) {
+    showHelp('voice');
+    return;
+  }
+  
+  else if (lowerTranscript.includes('guardar') || lowerTranscript.includes('salvar')) {
+    guardar();
+    return;
+  }
+  
+  else {
+    mostrarNotif('No entendí el comando. Intenta decir "agregar producto [nombre] cantidad [número] precio [número]" o "ayuda"', 'info');
+  }
+}
+
+// FUNCIÓN PARA REINICIAR COTIZACIÓN
+function reiniciarCotizacion() {
+  if (confirm('¿Estás seguro de que quieres reiniciar la cotización actual? Se perderán los datos no guardados.')) {
+    // Limpiar la tabla excepto la primera fila
+    const tbody = document.getElementById('tbody');
+    while (tbody.rows.length > 1) {
+      tbody.deleteRow(1);
+    }
+    
+    // Restablecer la primera fila
+    const firstRow = tbody.rows[0];
+    firstRow.querySelector('input[type="text"]').value = '';
+    firstRow.querySelector('.cantidad').value = 1;
+    firstRow.querySelector('.precio').value = 0;
+    firstRow.querySelector('.iva').checked = true;
+    
+    // Restablecer otros campos
+    document.getElementById('cliente').textContent = 'Nombre del Cliente';
+    document.getElementById('descuento').value = 0;
+    document.getElementById('iva').value = 16;
+    
+    calcularTotales();
+    mostrarNotif('🔄 Cotización reiniciada', 'success');
+  }
+}
+
+function stopVoiceRecording() {
+  if (recognition) {
+    recognition.stop();
+  }
+  isListening = false;
+  document.getElementById('voiceRecording').style.display = 'none';
+}
+
+// ============================
+// SISTEMA DE EXPORTACIÓN
+// ============================
+function toggleExport(){ 
+  document.getElementById('exportPanel').classList.toggle('open'); 
+}
+
+function exportar(format) {
+  const data = {
+    cotizacion: {
+      cliente: document.getElementById('cliente').textContent,
+      fecha: document.getElementById('fecha').textContent,
+      folio: document.getElementById('folio').textContent,
+      productos: Array.from(document.querySelectorAll('#tbody tr')).map(row => ({
+        concepto: row.querySelector('input[type="text"]').value,
+        cantidad: row.querySelector('.cantidad').value,
+        precio: row.querySelector('.precio').value,
+        iva: row.querySelector('.iva').checked
+      })),
+      subtotalGravado: document.getElementById('subtotalGravado').textContent,
+      subtotalExento: document.getElementById('subtotalExento').textContent,
+      descuento: document.getElementById('descuento').value + '%',
+      iva: document.getElementById('iva').value + '%',
+      total: document.getElementById('total').textContent,
+      observaciones: document.getElementById('observaciones').value
+    },
+    empresa: {
+      nombre: document.getElementById('companyName').textContent,
+      contacto: document.querySelector('.company-info p:nth-child(3)').textContent
+    },
+    metadata: {
+      version: '7.2',
+      exportado: new Date().toISOString(),
+      licencia: `${LICENSE.cotizacionesRealizadas}/${LICENSE.maxCotizaciones}`
+    }
+  };
+
+  let contenido, tipoMime, extension;
+  
+  switch(format) {
+    case 'json':
+      contenido = JSON.stringify(data, null, 2);
+      tipoMime = 'application/json';
+      extension = 'json';
+      break;
+    case 'csv':
+      contenido = generarCSV(data);
+      tipoMime = 'text/csv';
+      extension = 'csv';
+      break;
+    case 'txt':
+      contenido = generarTXT(data);
+      tipoMime = 'text/plain';
+      extension = 'txt';
+      break;
+    case 'xml':
+      contenido = generarXML(data);
+      tipoMime = 'application/xml';
+      extension = 'xml';
+      break;
+    default:
+      mostrarNotif('❌ Formato no válido', 'warning');
+      return;
+  }
+
+  descargarArchivo(contenido, `cotizacion_${APP.numeroActual}.${extension}`, tipoMime);
+  toggleExport();
+  mostrarNotif(`✅ Exportado como ${format.toUpperCase()}`, 'success');
+}
+
+function generarCSV(data) {
+  let csv = 'COTIZACIÓN,CLIENTE,FECHA,FOLIO\n';
+  csv += `"${data.cotizacion.folio}","${data.cotizacion.cliente}","${data.cotizacion.fecha}","${data.cotizacion.folio}"\n\n`;
+  csv += 'PRODUCTOS\n';
+  csv += 'Concepto,Cantidad,Precio Unitario,IVA,Total\n';
+  
+  data.cotizacion.productos.forEach(p => {
+    const total = p.cantidad * p.precio;
+    csv += `"${p.concepto}",${p.cantidad},${p.precio},"${p.iva?'Sí':'No'}",${total}\n`;
+  });
+  
+  csv += `\nRESUMEN\n`;
+  csv += `Subtotal Gravado,${data.cotizacion.subtotalGravado}\n`;
+  csv += `Subtotal Exento,${data.cotizacion.subtotalExento}\n`;
+  csv += `Descuento,${data.cotizacion.descuento}\n`;
+  csv += `IVA,${data.cotizacion.iva}\n`;
+  csv += `TOTAL,${data.cotizacion.total}\n`;
+  
+  return csv;
+}
+
+function generarTXT(data) {
+  let txt = '='.repeat(50) + '\n';
+  txt += `COTIZACIÓN: ${data.cotizacion.folio}\n`;
+  txt += `CLIENTE: ${data.cotizacion.cliente}\n`;
+  txt += `FECHA: ${data.cotizacion.fecha}\n`;
+  txt += '='.repeat(50) + '\n\n';
+  
+  txt += 'PRODUCTOS/SERVICIOS:\n';
+  txt += '-'.repeat(50) + '\n';
+  
+  data.cotizacion.productos.forEach((p, i) => {
+    const total = p.cantidad * p.precio;
+    txt += `${i+1}. ${p.concepto}\n`;
+    txt += `   Cantidad: ${p.cantidad} | Precio: $${p.precio} | IVA: ${p.iva?'Sí':'No'} | Total: $${total}\n\n`;
+  });
+  
+  txt += 'RESUMEN FINANCIERO:\n';
+  txt += '-'.repeat(50) + '\n';
+  txt += `Subtotal Gravado: $${data.cotizacion.subtotalGravado}\n`;
+  txt += `Subtotal Exento: $${data.cotizacion.subtotalExento}\n`;
+  txt += `Descuento: ${data.cotizacion.descuento}\n`;
+  txt += `IVA: ${data.cotizacion.iva}\n`;
+  txt += `TOTAL: ${data.cotizacion.total}\n\n`;
+  
+  txt += `OBSERVACIONES:\n${data.cotizacion.observaciones}\n\n`;
+  txt += `Exportado: ${new Date().toLocaleDateString('es-MX')}\n`;
+  txt += `Licencia: ${data.metadata.licencia} cotizaciones`;
+  
+  return txt;
+}
+
+function generarXML(data) {
+  let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
+  xml += '<cotizacion>\n';
+  xml += `  <folio>${data.cotizacion.folio}</folio>\n`;
+  xml += `  <cliente>${escapeXML(data.cotizacion.cliente)}</cliente>\n`;
+  xml += `  <fecha>${data.cotizacion.fecha}</fecha>\n`;
+  xml += `  <productos>\n`;
+  
+  data.cotizacion.productos.forEach(p => {
+    xml += `    <producto>\n`;
+    xml += `      <concepto>${escapeXML(p.concepto)}</concepto>\n`;
+    xml += `      <cantidad>${p.cantidad}</cantidad>\n`;
+    xml += `      <precio>${p.precio}</precio>\n`;
+    xml += `      <iva>${p.iva}</iva>\n`;
+    xml += `      <total>${p.cantidad * p.precio}</total>\n`;
+    xml += `    </producto>\n`;
+  });
+  
+  xml += `  </productos>\n`;
+  xml += `  <resumen>\n`;
+  xml += `    <subtotalGravado>${data.cotizacion.subtotalGravado.replace('$','')}</subtotalGravado>\n`;
+  xml += `    <subtotalExento>${data.cotizacion.subtotalExento.replace('$','')}</subtotalExento>\n`;
+  xml += `    <descuento>${data.cotizacion.descuento}</descuento>\n`;
+  xml += `    <iva>${data.cotizacion.iva}</iva>\n`;
+  xml += `    <total>${data.cotizacion.total.replace('$','')}</total>\n`;
+  xml += `  </resumen>\n`;
+  xml += `  <observaciones>${escapeXML(data.cotizacion.observaciones)}</observaciones>\n`;
+  xml += `  <metadata>\n`;
+  xml += `    <version>${data.metadata.version}</version>\n`;
+  xml += `    <exportado>${data.metadata.exportado}</exportado>\n`;
+  xml += `    <licencia>${data.metadata.licencia}</licencia>\n`;
+  xml += `  </metadata>\n`;
+  xml += `</cotizacion>`;
+  
+  return xml;
+}
+
+function escapeXML(str) {
+  return str.replace(/&/g, '&amp;')
+           .replace(/</g, '&lt;')
+           .replace(/>/g, '&gt;')
+           .replace(/"/g, '&quot;')
+           .replace(/'/g, '&apos;');
+}
+
+function descargarArchivo(contenido, nombre, tipoMime) {
+  const blob = new Blob([contenido], { type: tipoMime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nombre;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ============================
+// SAMU: Intelligent radial menu
+// ============================
+function setupSamu(){
+  const samuBtn = document.getElementById('samuBtn');
+  const radial = document.getElementById('radialMenu');
+  const overlay = document.getElementById('samuOverlay');
+  const items = Array.from(radial.querySelectorAll('.item'));
+  let isDragging=false, startX=0,startY=0, initLeft=0, initTop=0, moved=false;
+  
+  samuBtn.addEventListener('pointerdown', (ev)=> {
+    ev.preventDefault(); isDragging=true; moved=false;
+    startX = ev.clientX; startY = ev.clientY;
+    const r = samuBtn.getBoundingClientRect();
+    initLeft = r.left; initTop = r.top;
+    // v7.2: fijar top/left EN EL MISMO INSTANTE en que se limpia bottom.
+    // En la v7.0 solo se limpiaba bottom al mover y el botón saltaba a su
+    // posición estática (se veía mal). Al tocar ya queda fijo donde está.
+    samuBtn.style.bottom = 'auto';
+    samuBtn.style.left = r.left + 'px';
+    samuBtn.style.top = r.top + 'px';
+    try { samuBtn.setPointerCapture(ev.pointerId); } catch (e) {}
+  });
+  
+  document.addEventListener('pointermove', (ev)=> {
+    if(!isDragging) return;
+    const dx = ev.clientX - startX, dy = ev.clientY - startY;
+    if(Math.abs(dx)>6 || Math.abs(dy)>6){ moved=true; samuBtn.classList.add('dragging'); }
+    
+    if(moved){
+      // Si el menú estaba abierto, se cierra al empezar a mover el botón.
+      if(radial.classList.contains('open')) closeRadial();
+      const left = Math.max(8, Math.min(window.innerWidth - samuBtn.offsetWidth - 8, initLeft + dx));
+      const top = Math.max(8, Math.min(window.innerHeight - samuBtn.offsetHeight - 8, initTop + dy));
+      samuBtn.style.left = left + 'px';
+      samuBtn.style.top = top + 'px';
+    }
+  });
+  
+  document.addEventListener('pointerup', (ev)=> {
+    if(!isDragging) return;
+    isDragging=false; samuBtn.classList.remove('dragging');
+    if(!moved) toggleRadial();
+  });
+
+  // v7.2: si el sistema cancela el toque (el navegador se queda el gesto),
+  // el arrastre termina limpio y el botón no se queda pegado.
+  document.addEventListener('pointercancel', (ev)=> {
+    if(!isDragging) return;
+    isDragging=false; samuBtn.classList.remove('dragging');
+  });
+
+  overlay.addEventListener('click', ()=> closeRadial());
+  document.addEventListener('click', (ev)=> {
+    if(!radial.contains(ev.target) && !samuBtn.contains(ev.target)) closeRadial();
+  });
+
+  items.forEach(it=>{
+    it.addEventListener('click', (ev)=>{
+      ev.stopPropagation();
+      const act = it.dataset.action;
+      closeRadial();
+      ejecutarAccion(act);
+    });
+  });
+
+  positionRadialRelativeToButton();
+
+  function toggleRadial(){ if(radial.classList.contains('open')) closeRadial(); else openRadial(); }
+  
+  function openRadial(){
+    positionRadialRelativeToButton();
+    overlay.classList.add('active');
+    radial.classList.add('open');
+    radial.classList.remove('ready');
+    setTimeout(()=>{ if(radial.classList.contains('open')) radial.classList.add('ready'); }, 420);
+    radial.setAttribute('aria-hidden','false');
+    document.getElementById('samuBtn').setAttribute('aria-expanded','true');
+    
+    const rect = radial.getBoundingClientRect();
+    items.forEach((it,i)=>{
+      const tx = it.dataset.tx || '0';
+      const ty = it.dataset.ty || '0';
+      it.style.setProperty('--tx', tx+'px');
+      it.style.setProperty('--ty', ty+'px');
+      it.style.transitionDelay = (i*60)+'ms';
+    });
+  }
+  
+  function closeRadial(){
+    overlay.classList.remove('active');
+    radial.classList.remove('open');
+    radial.classList.remove('ready');
+    radial.setAttribute('aria-hidden','true');
+    document.getElementById('samuBtn').setAttribute('aria-expanded','false');
+    items.forEach(it=> it.style.transitionDelay = '0ms');
+  }
+
+  function positionRadialRelativeToButton(){
+    // v7.2 — MENÚ RADIAL ADAPTABLE. Se recalcula CADA VEZ que se abre.
+    // Las opciones se reparten alrededor de TODO el botón, como estrella,
+    // una al lado de la otra y siempre cerca de él. La forma se adapta a
+    // donde esté el botón: centro = O completa; derecha = C; izquierda =
+    // C al revés; arriba = arco hacia abajo; abajo = arco hacia arriba;
+    // esquinas = el arco del lado vertical (las puntas se apoyan en la
+    // orilla, separadas, sin salirse). Ninguna opción sale de la pantalla.
+    const btnRect = samuBtn.getBoundingClientRect();
+    const cx = btnRect.left + btnRect.width / 2;
+    const cy = btnRect.top + btnRect.height / 2;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const radialEl = document.getElementById('radialMenu');
+
+    // El contenedor es invisible: su centro va exactamente sobre el botón.
+    radialEl.style.left = cx + 'px';
+    radialEl.style.top = cy + 'px';
+
+    const count = items.length;
+    const itemSize = (items[0] && items[0].offsetWidth) || 60;
+    const itemHalf = itemSize / 2;
+    const m = 10; // margen mínimo a la orilla de la pantalla
+    const free = {
+      left: cx - itemHalf - m,
+      right: vw - cx - itemHalf - m,
+      top: cy - itemHalf - m,
+      bottom: vh - cy - itemHalf - m
+    };
+    const D = Math.PI / 180;
+    // Espacio entre centros para que las opciones no se junten.
+    const gap = itemSize + 8;
+    const need = (spanRad) => Math.ceil((count * gap) / spanRad);
+
+    // Sector de ángulos: 0°=derecha, 90°=abajo, 180°=izquierda, 270°=arriba.
+    let start = -90 * D, span = 360 * D, full = true;
+    const nearLeft = free.left < 130, nearRight = free.right < 130,
+          nearTop = free.top < 130, nearBottom = free.bottom < 130;
+    if ((nearTop || nearBottom) && (nearLeft || nearRight)) {
+      // Esquina: arco amplio (200°) centrado en la diagonal libre, para
+      // usar las DOS orillas vecinas en vez de una sola columna larga
+      // pegada a una orilla (esa columna alejaba la última opción a 265 px).
+      const vAng = nearTop ? 90 : 270;
+      const hAng = nearRight ? 180 : (nearBottom ? 360 : 0);
+      const diag = (vAng + hAng) / 2;
+      start = (diag - 100) * D; span = 200 * D; full = false;
+    } else if (!nearLeft && !nearRight && !nearTop && !nearBottom) {
+      start = -90 * D; span = 360 * D; full = true;            // centro: O completa
+    } else if (nearTop && !nearBottom) {
+      start = 0; span = 180 * D; full = false;                 // arriba (y esquinas de arriba): arco hacia abajo
+    } else if (nearBottom && !nearTop) {
+      start = 180 * D; span = 180 * D; full = false;           // abajo (y esquinas de abajo): arco hacia arriba
+    } else if (nearRight && !nearLeft) {
+      start = 90 * D; span = 180 * D; full = false;            // derecha: C
+    } else if (nearLeft && !nearRight) {
+      start = -90 * D; span = 180 * D; full = false;           // izquierda: C al revés
+    } else {
+      // Pantalla muy chica: abrir hacia el lado con más espacio.
+      const dirs = [['left', 180 * D], ['right', 0], ['top', 270 * D], ['bottom', 90 * D]];
+      let best = dirs[0];
+      dirs.forEach(d => { if (free[d[0]] > free[best[0]]) best = d; });
+      start = best[1] - 75 * D; span = 150 * D; full = false;
+    }
+
+    // Radio: lo bastante grande para que las opciones no se junten, y lo
+    // bastante corto para que queden cerca del botón. Se mide el espacio
+    // en la dirección hacia donde se abre el arco (las puntas pueden
+    // apoyarse en la orilla: el radio grande las mantiene separadas).
+    const midAngle = start + span / 2;
+    let room;
+    if (full) {
+      room = Math.min(free.left, free.right, free.top, free.bottom);
+    } else {
+      const c = Math.cos(midAngle), sn = Math.sin(midAngle);
+      room = Infinity;
+      if (c > 0.05) room = Math.min(room, free.right / c);
+      if (c < -0.05) room = Math.min(room, free.left / -c);
+      if (sn > 0.05) room = Math.min(room, free.bottom / sn);
+      if (sn < -0.05) room = Math.min(room, free.top / -sn);
+      if (!isFinite(room)) room = Math.min(free.left, free.right, free.top, free.bottom);
+    }
+    let radius = Math.min(Math.max(need(span), 92), 240, room - 8);
+    if (!isFinite(radius) || radius < 80) radius = 80;
+
+    const pos = [];
+    items.forEach((it, i)=>{
+      const a = full ? (start + (Math.PI * 2) * (i / count))
+                     : (start + span * (i / (count - 1)));
+      let tx = Math.round(Math.cos(a) * radius);
+      let ty = Math.round(Math.sin(a) * radius);
+      // Seguridad final: ninguna opción fuera de la pantalla.
+      tx = Math.max(-(cx - itemHalf - m), Math.min(vw - cx - itemHalf - m, tx));
+      ty = Math.max(-(cy - itemHalf - m), Math.min(vh - cy - itemHalf - m, ty));
+      pos.push({ tx, ty });
+    });
+
+    // Si varias opciones quedaron apoyadas en la misma orilla (p. ej. en
+    // una esquina, donde la orilla corta el arco), se juntan: se re-separan
+    // en esa orilla para que ninguna tape a otra, y ninguna quede encima
+    // del botón.
+    const minGap = itemSize + 4;
+    const btnClear = (samuBtn.offsetWidth / 2) + itemHalf + 4;
+    const loX = -(cx - itemHalf - m), hiX = vw - cx - itemHalf - m;
+    const loY = -(cy - itemHalf - m), hiY = vh - cy - itemHalf - m;
+    const midX = Math.cos(midAngle), midY = Math.sin(midAngle);
+    function spread(list, vary, lo, hi, dir) {
+      list.sort((a, b) => a[vary] - b[vary]);
+      const fixed = vary === 'ty' ? list[0].tx : list[0].ty;
+      // La primera opción del grupo no puede quedar encima del botón.
+      const need = Math.sqrt(Math.max(0, btnClear * btnClear - fixed * fixed));
+      if (dir > 0) {
+        list[0][vary] = Math.max(list[0][vary], need);
+        for (let i = 1; i < list.length; i++) {
+          if (list[i][vary] - list[i - 1][vary] < minGap) list[i][vary] = list[i - 1][vary] + minGap;
+        }
+        const over = list[list.length - 1][vary] - hi;
+        if (over > 0) list.forEach(p => { p[vary] -= over; });
+      } else {
+        const last = list.length - 1;
+        list[last][vary] = Math.min(list[last][vary], -need);
+        for (let i = last - 1; i >= 0; i--) {
+          if (list[i + 1][vary] - list[i][vary] < minGap) list[i][vary] = list[i + 1][vary] - minGap;
+        }
+        const over = lo - list[0][vary];
+        if (over > 0) list.forEach(p => { p[vary] += over; });
+      }
+    }
+    const pinned = new Set();
+    [loX, hiX].forEach(bound => {
+      const g = pos.filter(p => p.tx === bound);
+      if (g.length > 1) { spread(g, 'ty', loY, hiY, midY >= 0 ? 1 : -1); g.forEach(p => pinned.add(p)); }
+    });
+    [loY, hiY].forEach(bound => {
+      const g = pos.filter(p => p.ty === bound);
+      if (g.length > 1) { spread(g, 'tx', loX, hiX, midX >= 0 ? 1 : -1); g.forEach(p => pinned.add(p)); }
+    });
+    // Lo que quedó pegado a una opción del grupo se empuja (solo se mueve
+    // la opción libre; el grupo ya quedó fijo).
+    for (let iter = 0; iter < 2; iter++) {
+      for (let i = 0; i < pos.length; i++) {
+        for (let j = i + 1; j < pos.length; j++) {
+          const a = pos[i], b = pos[j];
+          const dx = b.tx - a.tx, dy = b.ty - a.ty;
+          const d = Math.hypot(dx, dy);
+          if (d >= minGap || d < 0.01) continue;
+          const push = minGap - d, ux = dx / d, uy = dy / d;
+          const aPin = pinned.has(a), bPin = pinned.has(b);
+          if (aPin && bPin) continue;
+          if (aPin) { b.tx += ux * push; b.ty += uy * push; }
+          else if (bPin) { a.tx -= ux * push; a.ty -= uy * push; }
+          else { a.tx -= ux * push / 2; a.ty -= uy * push / 2; b.tx += ux * push / 2; b.ty += uy * push / 2; }
+        }
+      }
+      pos.forEach(p => {
+        p.tx = Math.max(loX, Math.min(hiX, p.tx));
+        p.ty = Math.max(loY, Math.min(hiY, p.ty));
+      });
+    }
+
+    items.forEach((it, i)=>{
+      const tx = Math.round(pos[i].tx), ty = Math.round(pos[i].ty);
+      it.dataset.tx = tx;
+      it.dataset.ty = ty;
+      it.style.setProperty('--tx', tx + 'px');
+      it.style.setProperty('--ty', ty + 'px');
+      const hint = it.getAttribute('data-hint') || '';
+      const hintEl = it.querySelector('.hint');
+      if (hintEl) hintEl.textContent = hint;
+    });
+  }
+
+  window.addEventListener('resize', positionRadialRelativeToButton);
+}
+
+/* ---------- radial action execution ---------- */
+function ejecutarAccion(action){
+  switch(action){
+    case 'edit': toggleEditMode(); break;
+    case 'templates': toggleTemplates(); break;
+    case 'watermark': openWatermarkModal(); break;
+    case 'catalog': toggleCatalog(); break;
+    case 'export': toggleExport(); break;
+    case 'scan': toggleScanPanel(); break;
+    case 'design3d': toggleDesign3dPanel(); break;
+    case 'voice': startVoiceInput(); break;
+    case 'restoreDefault': 
+      if(confirm('¿Restaurar valores por defecto?')){ 
+        localStorage.removeItem('cotizador_v2_template');
+        localStorage.removeItem('cotizador_v2_designs');
+        localStorage.removeItem('cotizador_v2_current_design');
+        location.reload(); 
+      }
+      break;
+    case 'share': openShareOptions(); break;
+    default: mostrarNotif('Acción: '+action,'success'); break;
+  }
+}
+
+/* ---------- template system ---------- */
+function toggleTemplates(){ 
+  document.getElementById('templatesPanel').classList.toggle('open'); 
+}
+
+function applyTemplate(templateName) {
+  const templates = {
+    'neural': {
+      primary: '#0f3a57',
+      bg: '#f8fafc',
+      card: '#ffffff',
+      muted: '#6b7280',
+      accent: '#f0f9ff',
+      shadow: 'rgba(15, 58, 87, 0.08)'
+    },
+    'quantum': {
+      primary: '#000000',
+      bg: '#0a0a0a',
+      card: '#111827',
+      muted: '#9ca3af',
+      accent: '#1f2937',
+      shadow: 'rgba(0, 0, 0, 0.25)'
+    },
+    'synapse': {
+      primary: '#374151',
+      bg: '#ffffff',
+      card: '#f9fafb',
+      muted: '#6b7280',
+      accent: '#f3f4f6',
+      shadow: 'rgba(0, 0, 0, 0.05)'
+    },
+    'cloud': {
+      primary: '#3b82f6',
+      bg: '#f0f9ff',
+      card: '#ffffff',
+      muted: '#6b7280',
+      accent: '#dbeafe',
+      shadow: 'rgba(59, 130, 246, 0.1)'
+    },
+    'crystal': {
+      primary: '#7c3aed',
+      bg: '#faf5ff',
+      card: '#ffffff',
+      muted: '#6b7280',
+      accent: '#f3e8ff',
+      shadow: 'rgba(124, 58, 237, 0.1)'
+    },
+    'enterprise': {
+      primary: '#1e40af',
+      bg: '#f8fafc',
+      card: '#ffffff',
+      muted: '#6b7280',
+      accent: '#dbeafe',
+      shadow: 'rgba(30, 64, 175, 0.1)'
+    }
+  };
+
+  const template = templates[templateName] || templates['neural'];
+  
+  // Aplicar colores
+  document.documentElement.style.setProperty('--primary', template.primary);
+  document.documentElement.style.setProperty('--bg', template.bg);
+  document.documentElement.style.setProperty('--card', template.card);
+  document.documentElement.style.setProperty('--muted', template.muted);
+  document.documentElement.style.setProperty('--accent', template.accent);
+  document.documentElement.style.setProperty('--shadow', template.shadow);
+
+  // Actualizar watermark
+  document.getElementById('watermark1').style.color = template.primary;
+  document.getElementById('watermark2').style.color = template.primary;
+
+  APP.currentTemplate = templateName;
+  localStorage.setItem('cotizador_v2_template', templateName);
+  
+  toggleTemplates();
+  mostrarNotif(`🎨 Diseño aplicado: ${getTemplateName(templateName)}`);
+}
+
+function getTemplateName(template) {
+  const names = {
+    'neural': 'Neural Elegance',
+    'quantum': 'Quantum Executive', 
+    'synapse': 'Synapse Minimal',
+    'cloud': 'Cloud Professional',
+    'crystal': 'Crystal Precision',
+    'enterprise': 'Enterprise Pro'
+  };
+  return names[template] || 'Personalizado';
+}
+
+function loadTemplate() {
+  const savedTemplate = localStorage.getItem('cotizador_v2_template');
+  if (savedTemplate) {
+    applyTemplate(savedTemplate);
+  }
+}
+
+/* ---------- small UI helpers ---------- */
+function toggleConfig(){ document.getElementById('configPanel').classList.toggle('open'); }
+function toggleCatalog(){ document.getElementById('catalogPanel').classList.toggle('open'); }
+function toggleEditMode(){ 
+  if (LICENSE.modoRestringido) {
+    mostrarNotif('❌ La personalización está deshabilitada en modo básico', 'warning');
+    return;
+  }
+  
+  APP.editMode = !APP.editMode; 
+  document.body.classList.toggle('edit-mode', APP.editMode); 
+  const btn = document.getElementById('editBtn'); 
+  if(APP.editMode){ 
+    btn.textContent = '✅ Terminar'; 
+    btn.classList.remove('btn-secondary'); 
+    btn.classList.add('btn-success'); 
+    mostrarNotif('📝 Modo edición activado','success'); 
+  } else { 
+    btn.textContent = '✏️ Editar'; 
+    btn.classList.remove('btn-success'); 
+    btn.classList.add('btn-secondary'); 
+    guardar(); 
+  } 
+}
+
+/* ---------- watermark modal ---------- */
+function openWatermarkModal(){ 
+  if (LICENSE.modoRestringido) {
+    mostrarNotif('❌ La personalización está deshabilitada en modo básico', 'warning');
+    return;
+  }
+  
+  const txt = prompt('Texto marca de agua:', document.getElementById('watermark1').textContent || 'Cotizador'); 
+  if(txt!==null){ 
+    document.getElementById('watermark1').textContent = txt; 
+    document.getElementById('watermark2').textContent = txt; 
+    mostrarNotif('✅ Marca de agua actualizada','success'); 
+  } 
+}
+
+/* ---------- share ---------- */
+function openShareOptions(){
+  if(navigator.share){
+    const numero = document.getElementById('folio').textContent;
+    navigator.share({title:'Cotización '+numero,text:'Te comparto la cotización '+numero}).then(()=>mostrarNotif('Compartido','success')).catch(()=>mostrarNotif('Share cancelado','warning'));
+  } else {
+    mostrarNotif('Abrir opciones de envío (se abrirá diálogo de impresión como fallback)','success');
+    window.print();
+  }
+}
+
+/* ---------- catalog ---------- */
+function escapeCatalogText(value){
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[ch]));
+}
+function renderCatalog(){
+  const cont = document.getElementById('catalogItems');
+  if(!cont) return;
+  const items = Array.isArray(APP.catalog) ? APP.catalog : [];
+  cont.innerHTML = items.map((c,i)=>`
+    <div class="catalog-card" role="button" tabindex="0" onclick="addFromCatalog(${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();addFromCatalog(${i})}">
+      <div style="font-weight:700">${escapeCatalogText(c.name)}</div>
+      <div class="catalog-meta">${escapeCatalogText(c.category || 'Otros')} · ${c.iva ? 'IVA aplicable' : 'Exento / sin IVA'}</div>
+      <div class="catalog-price">${formatear(Number(c.price)||0)} <span style="font-size:11px;font-weight:400">por unidad</span></div>
+    </div>`).join('') || '<p style="color:var(--muted)">Todavía no hay conceptos guardados.</p>';
+  updateStats();
+}
+function filterCatalog(){
+  const q=(document.getElementById('catalogSearch')?.value || '').trim().toLocaleLowerCase('es-MX');
+  const category=document.getElementById('catalogCategoryFilter')?.value || '';
+  document.querySelectorAll('#catalogItems .catalog-card').forEach(card=>{
+    const text=card.textContent.toLocaleLowerCase('es-MX');
+    const matchesText=!q || text.includes(q);
+    const matchesCategory=!category || card.querySelector('.catalog-meta')?.textContent.startsWith(category);
+    card.style.display=matchesText && matchesCategory ? '' : 'none';
+  });
+}
+function addToCatalog(){
+  const name=(document.getElementById('newCatalogName')?.value || '').trim();
+  const category=document.getElementById('newCatalogCategory')?.value || 'Otros';
+  const price=Number(document.getElementById('newCatalogPrice')?.value || 0);
+  const iva=!!document.getElementById('newCatalogIva')?.checked;
+  if(!name){ mostrarNotif('Escribe la descripción del concepto.','warning'); return; }
+  if(!Number.isFinite(price) || price<0){ mostrarNotif('Introduce un precio válido.','warning'); return; }
+  APP.catalog.push({name,category,price,iva});
+  localStorage.setItem('cotizador_v2_state', JSON.stringify(APP));
+  document.getElementById('newCatalogName').value='';
+  document.getElementById('newCatalogPrice').value='0';
+  renderCatalog();
+  filterCatalog();
+  mostrarNotif('Concepto agregado al catálogo.','success');
+}
+function addFromCatalog(i){
+  const item = APP.catalog[i];
+  if(!item) return;
+  const tbody = document.getElementById('tbody');
+  const row = tbody.insertRow();
+  const description = `${item.category ? '['+item.category+'] ' : ''}${item.name || ''}`;
+  row.innerHTML = `<td><input type="text"></td><td><input type="number" class="cantidad" value="1" min="1"></td><td><input type="number" class="precio" value="${Math.max(0,Number(item.price)||0)}" min="0" step="0.01"></td><td style="text-align:center"><input type="checkbox" class="iva" ${item.iva?'checked':''}></td><td class="row-total">${formatear(Math.max(0,Number(item.price)||0))}</td>`;
+  row.querySelector('input[type="text"]').value=description;
+  calcularTotales();
+  mostrarNotif('Concepto agregado a la cotización.','success');
+}
+/* ---------- autosave ---------- */
+setInterval(()=>{ 
+  localStorage.setItem('cotizador_v2_state', JSON.stringify(APP)); 
+  if (APP.currentDesign) {
+    localStorage.setItem('cotizador_v2_current_design', JSON.stringify(APP.currentDesign));
+  }
+},30000);
+
+/* ---------- keyboard shortcuts ---------- */
+document.addEventListener('keydown',(e)=>{ 
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='s'){ e.preventDefault(); guardar(); } 
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='p'){ e.preventDefault(); window.print(); } 
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='n'){ e.preventDefault(); agregarFila(); } 
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='e'){ e.preventDefault(); toggleEditMode(); } 
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='t'){ e.preventDefault(); toggleTemplates(); }
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='x'){ e.preventDefault(); toggleExport(); }
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='d'){ e.preventDefault(); toggleDesign3dPanel(); }
+});
+
+/* ---------- navegación atrás para paneles ---------- */
+(function(){
+  const panelIds = [
+    'design3dPanel','scanPanel','catalogPanel',
+    'templatesPanel','exportPanel','configPanel'
+  ];
+  const backButton = document.getElementById('cotizadorBackButton');
+  if(!backButton) return;
+
+  function openedPanels(){
+    return panelIds
+      .map(id => document.getElementById(id))
+      .filter(panel => panel && panel.classList.contains('open'));
+  }
+  function refreshBackButton(){
+    const hasOpenPanel = openedPanels().length > 0;
+    backButton.classList.toggle('visible', hasOpenPanel);
+    backButton.setAttribute('aria-hidden', hasOpenPanel ? 'false' : 'true');
+  }
+  function goBackOneStep(){
+    const opened = openedPanels();
+    if(!opened.length) return;
+    // Si hay más de un panel abierto, cerrar el último de la jerarquía visual.
+    const panel = opened[opened.length - 1];
+    panel.classList.remove('open');
+    refreshBackButton();
+  }
+  backButton.addEventListener('click', goBackOneStep);
+  document.addEventListener('keydown', function(event){
+    if(event.key === 'Escape' && openedPanels().length){
+      event.preventDefault();
+      goBackOneStep();
+    }
+  });
+  const observer = new MutationObserver(refreshBackButton);
+  panelIds.forEach(id => {
+    const panel = document.getElementById(id);
+    if(panel) observer.observe(panel, {attributes:true, attributeFilter:['class']});
+  });
+  refreshBackButton();
+})();
+
+</script>
+<dialog id="biz" style="width:min(92vw,380px);border:0;border-radius:16px;padding:20px;max-height:92vh;overflow:auto">
+<style>#biz input[data-f],#biz select[data-f],#biz button,#biz label.file{display:block;width:100%;box-sizing:border-box;margin:4px 0 10px;padding:12px;font:inherit;border:1px solid #bbb;border-radius:8px;text-align:center;background:#fff}#biz label.cap{display:block;text-align:left;font-weight:700;margin-top:8px}#biz::backdrop{background:#0008}#biz #bOk{background:#8b6547;color:#fff;font-weight:700}#biz h3{margin:0 0 4px;font-size:22px}#biz p.sub{margin:0 0 10px;color:#555}</style>
+<h3>🏪 Kit de inicio — Mi negocio</h3>
+<p class="sub">Cuéntanos de tu negocio y tu cotizador queda personalizado.</p>
+<label class="cap" for="bizNombre">Nombre de tu negocio</label>
+<input id="bizNombre" data-f="nombre" placeholder="Ej. Taller Hermanos Ruiz" aria-label="Nombre del negocio">
+<label class="cap" for="bizGiro">¿A qué se dedica tu negocio? (giro)</label>
+<select id="bizGiro" data-f="giro" aria-label="Giro del negocio">
+<option value="">Elige tu giro…</option>
+<option>Electricista</option>
+<option>Plomero / Fontanero</option>
+<option>Cámaras y seguridad</option>
+<option>Internet</option>
+<option>Domótica</option>
+<option>Reparaciones</option>
+<option>Carpintería</option>
+<option>Otro</option>
+</select>
+<label class="cap" for="bizWa">WhatsApp del negocio</label>
+<input id="bizWa" data-f="wa" inputmode="tel" placeholder="Ej. 826 000 0000" aria-label="WhatsApp">
+<label class="cap" for="bizCiudad">Ciudad</label>
+<input id="bizCiudad" data-f="ciudad" placeholder="Ej. Montemorelos" aria-label="Ciudad">
+<label class="cap">Logotipo de tu negocio</label>
+<button id="bLogo" type="button">🖼️ Elegir logo</button><button id="bOk" type="button">Guardar datos y empezar</button>
+<button id="bExp">Descargar respaldo</button><label class="file">Restaurar respaldo<input id="bImp" type="file" accept=".json" hidden></label><button id="bX">Cerrar</button></dialog>
+<script>
+(()=>{const d=document.getElementById('biz'),$=id=>document.getElementById(id),inp=d.querySelectorAll('[data-f]'),els=k=>document.querySelectorAll('[data-biz="'+k+'"]');
+window.abrirNegocio=()=>{inp.forEach(i=>{const t=els(i.dataset.f)[0]?.textContent.trim()||'';const v=/^(Nombre de tu|A qué se|Tu )/.test(t)?'':t;i.value=v;if(i.tagName==='SELECT'&&v&&i.value!==v)i.value='Otro'});if(!d.open)d.showModal()};
+const done=(save)=>{if(save){try{localStorage.setItem('cotizador_v2_setup','1')}catch(e){}}d.close()};
+$('bOk').onclick=()=>{inp.forEach(i=>{const v=i.value.trim();if(v)els(i.dataset.f).forEach(e=>{e.textContent=v;e.dispatchEvent(new Event('input',{bubbles:true}))})});done(true)};
+$('bX').onclick=()=>done(false);$('bLogo').onclick=()=>$('logoInput').click();
+$('bExp').onclick=()=>{const o={};Object.keys(localStorage).filter(k=>k.startsWith('cotizador_')).forEach(k=>o[k]=localStorage.getItem(k));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download='respaldo_cotizador.json';a.click()};
+$('bImp').onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].text()),k=Object.keys(o).filter(k=>k.startsWith('cotizador_'));if(!k.length)throw 0;k.forEach(x=>localStorage.setItem(x,o[x]));Storage.prototype.setItem=()=>{};location.reload()}catch(x){alert('Ese archivo no es un respaldo del cotizador.')}};
+addEventListener('load',()=>{const n=(els('nombre')[0]?.textContent||'').trim();if(!localStorage.getItem('cotizador_v2_setup')||!n||/^Nombre de tu/.test(n))abrirNegocio()});})();
+</script>
+
+<!-- ===== v2.1.3: botón flotante funcional + editor de marca de agua ===== -->
+<style>
+.radial-menu.open.ready .item{pointer-events:auto!important;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.radial-menu .item .hint{pointer-events:none}
+#wmLayer{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+#wmLayer .wm-one{position:absolute;font-weight:900;color:var(--primary,#8B6748);max-width:94vw;text-align:center;line-height:1.05;user-select:none}
+#wmLayer .wm-grid{position:absolute;inset:-20%;display:flex;flex-wrap:wrap;align-content:space-around;justify-content:space-around;gap:70px 50px}
+#wmLayer .wm-grid span{font-weight:900;color:var(--primary,#8B6748);white-space:nowrap;user-select:none}
+#wmDialog{border:none;border-radius:18px;padding:22px;width:min(92vw,430px);max-height:92vh;overflow:auto;box-shadow:0 18px 50px rgba(0,0,0,.35);font-family:inherit}
+#wmDialog::backdrop{background:rgba(2,6,23,.45)}
+#wmDialog h3{margin:0 0 4px;font-size:21px}#wmDialog p.sub{margin:0 0 12px;color:#555;font-size:14px}
+#wmDialog label.cap{display:block;font-weight:700;font-size:13px;margin:13px 0 5px}
+#wmDialog input[type=text],#wmDialog select{width:100%;padding:11px;border:1px solid #ccc;border-radius:9px;font:inherit;box-sizing:border-box}
+#wmDialog input[type=range]{width:100%}
+#wmDialog .val{font-weight:700;color:#8B6748}
+#wmDialog .row{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+#wmDialog button{flex:1;padding:12px;border-radius:10px;border:1px solid #cbb;cursor:pointer;font:inherit;background:#fff}
+#wmDialog #wmOk{background:#8b6547;color:#fff;font-weight:700}
+#wmDialog .radio{display:flex;gap:16px;margin-top:4px}
+@media print{
+  #wmLayer{display:block!important;position:absolute}
+  .watermark{display:none!important}
+}
+</style>
+<div id="wmLayer" aria-hidden="true"></div>
+<dialog id="wmDialog" aria-label="Editor de marca de agua">
+  <h3>💧 Marca de agua</h3>
+  <p class="sub">Se ve en vivo detrás de la cotización y sale en el PDF. Ajusta y guarda.</p>
+  <label class="cap" for="wmTexto">Texto</label>
+  <input type="text" id="wmTexto" placeholder="Ej. Negocio Test" maxlength="40">
+  <label class="cap">Tamaño: <span class="val" id="wmTamVal"></span></label>
+  <input type="range" id="wmTam" min="24" max="170" step="2">
+  <label class="cap">Opacidad (qué tan visible): <span class="val" id="wmOpaVal"></span></label>
+  <input type="range" id="wmOpa" min="2" max="45" step="1">
+  <label class="cap" for="wmPos">Posición (cuando es una sola)</label>
+  <select id="wmPos">
+    <option value="centro">Centro de la hoja</option>
+    <option value="abajo-derecha">Abajo a la derecha</option>
+    <option value="arriba-izquierda">Arriba a la izquierda</option>
+    <option value="abajo-centro">Abajo al centro</option>
+    <option value="arriba-centro">Arriba al centro</option>
+  </select>
+  <label class="cap">Rotación: <span class="val" id="wmRotVal"></span></label>
+  <input type="range" id="wmRot" min="-45" max="45" step="1">
+  <label class="cap">¿Una sola o repetida?</label>
+  <div class="radio">
+    <label><input type="radio" name="wmModo" value="una"> Una sola</label>
+    <label><input type="radio" name="wmModo" value="repetida"> Repetida en toda la hoja</label>
+  </div>
+  <div class="row">
+    <button type="button" id="wmQuitar">Quitar</button>
+    <button type="button" id="wmCancelar">Cancelar</button>
+    <button type="button" id="wmOk">Guardar marca</button>
+  </div>
+</dialog>
+<script>
+(function(){
+  var KEY='cotizador_v2_watermark';
+  var def={texto:'',tam:90,opa:10,pos:'centro',rot:-18,modo:'una'};
+  var cfg=Object.assign({},def);
+  try{var g=JSON.parse(localStorage.getItem(KEY)||'null');if(g)cfg=Object.assign({},def,g);}catch(e){}
+  var layer=document.getElementById('wmLayer');
+  function esc(t){return String(t).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function render(c){
+    var w1=document.getElementById('watermark1'),w2=document.getElementById('watermark2');
+    if(w1)w1.style.display='none'; if(w2)w2.style.display='none';
+    if(!c.texto){layer.innerHTML='';return;}
+    var style='font-size:'+c.tam+'px;opacity:'+(c.opa/100)+';transform:rotate('+c.rot+'deg)';
+    if(c.modo==='repetida'){
+      var spans='';for(var i=0;i<24;i++)spans+='<span style="'+style+'">'+esc(c.texto)+'</span>';
+      layer.innerHTML='<div class="wm-grid">'+spans+'</div>';
+    }else{
+      var pos={ 'centro':'left:50%;top:50%;translate:-50% -50%',
+        'abajo-derecha':'right:24px;bottom:70px',
+        'arriba-izquierda':'left:24px;top:90px',
+        'abajo-centro':'left:50%;bottom:70px;translate:-50% 0',
+        'arriba-centro':'left:50%;top:90px;translate:-50% 0'}[c.pos]||'left:50%;top:50%;translate:-50% -50%';
+      layer.innerHTML='<div class="wm-one" style="'+pos+';'+style+'">'+esc(c.texto)+'</div>';
+    }
+  }
+  function leer(){
+    return {texto:document.getElementById('wmTexto').value.trim(),
+      tam:+document.getElementById('wmTam').value, opa:+document.getElementById('wmOpa').value,
+      pos:document.getElementById('wmPos').value, rot:+document.getElementById('wmRot').value,
+      modo:(document.querySelector('input[name=wmModo]:checked')||{}).value||'una'};
+  }
+  function etiquetas(c){
+    document.getElementById('wmTamVal').textContent=c.tam+' px';
+    document.getElementById('wmOpaVal').textContent=c.opa+'%';
+    document.getElementById('wmRotVal').textContent=c.rot+'°';
+  }
+  var dlg=document.getElementById('wmDialog');
+  window.openWatermarkModal=function(){
+    document.getElementById('wmTexto').value=cfg.texto||(document.querySelector('[data-biz="nombre"]')||{}).textContent||'';
+    if(/Nombre de tu/.test(document.getElementById('wmTexto').value))document.getElementById('wmTexto').value='';
+    document.getElementById('wmTam').value=cfg.tam;document.getElementById('wmOpa').value=cfg.opa;
+    document.getElementById('wmPos').value=cfg.pos;document.getElementById('wmRot').value=cfg.rot;
+    document.querySelectorAll('input[name=wmModo]').forEach(function(r){r.checked=(r.value===cfg.modo)});
+    etiquetas(leer());render(leer());
+    if(!dlg.open)dlg.showModal();
+  };
+  ['wmTexto','wmTam','wmOpa','wmPos','wmRot'].forEach(function(id){
+    document.getElementById(id).addEventListener('input',function(){var c=leer();etiquetas(c);render(c);});
+  });
+  document.querySelectorAll('input[name=wmModo]').forEach(function(r){
+    r.addEventListener('change',function(){render(leer());});
+  });
+  document.getElementById('wmOk').onclick=function(){
+    cfg=leer();try{localStorage.setItem(KEY,JSON.stringify(cfg));}catch(e){}
+    render(cfg);dlg.close();
+    if(typeof mostrarNotif==='function')mostrarNotif(cfg.texto?'✅ Marca de agua guardada':'Marca de agua vacía','success');
+  };
+  document.getElementById('wmQuitar').onclick=function(){
+    cfg=Object.assign({},def);try{localStorage.setItem(KEY,JSON.stringify(cfg));}catch(e){}
+    render(cfg);dlg.close();
+    if(typeof mostrarNotif==='function')mostrarNotif('Marca de agua quitada','success');
+  };
+  document.getElementById('wmCancelar').onclick=function(){render(cfg);dlg.close();};
+  render(cfg);
+
+  /* Respaldo: descargar / restaurar datos cotizador_* con validación */
+  window.respaldoCotizador=function(){
+    var datos={};for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);
+      if(k&&k.indexOf('cotizador_')===0)datos[k]=localStorage.getItem(k);}
+    var blob=new Blob([JSON.stringify({app:'CotizadorPro',version:'2.1.3',fecha:new Date().toISOString(),datos:datos},null,2)],{type:'application/json'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download='respaldo-cotizador-pro.json';document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+    if(typeof mostrarNotif==='function')mostrarNotif('💾 Respaldo descargado','success');
+  };
+
+  /* Nuevas acciones del botón flotante */
+  var orig=window.ejecutarAccion;
+  window.ejecutarAccion=function(act){
+    if(act==='config'){toggleConfig();return;}
+    if(act==='negocio'){if(typeof abrirNegocio==='function')abrirNegocio();return;}
+    if(act==='backup'){respaldoCotizador();return;}
+    if(act==='watermark'){openWatermarkModal();return;}
+    return orig(act);
+  };
+})();
+</script>
+<script>
+/* ============================================================
+   COTIZADOR PRO — PRE-LLENADO POR ENLACE (URL params)
+   Agregado 2026-12-27 (Camino A). No cambia ninguna función
+   original: solo lee la URL al abrir y rellena los campos
+   reales del cotizador (#cliente, #clienteContacto, filas de
+   #tbody, #descuento, #iva) y llama calcularTotales().
+
+   PARÁMETROS (todos opcionales):
+     cliente    Nombre del cliente      ?cliente=Juan+Perez
+     telefono   Teléfono / contacto     &telefono=8261234567
+     concepto   Descripción del renglón &concepto=Camara
+     cantidad   Cantidad (número)       &cantidad=2
+     precio     Precio unitario         &precio=1500
+     descuento  Descuento en %          &descuento=10
+     iva        IVA en % (def. 16)      &iva=16
+   Varios renglones: concepto2/cantidad2/precio2, concepto3...
+   Ejemplo completo:
+   Cotizador-Pro-Enlace-Publico.html?cliente=Juan+Perez&telefono=8261234567&concepto=Camara&cantidad=2&precio=1500&iva=16
+   ============================================================ */
+(function(){
+  function aplicar(){
+    var p = new URLSearchParams(location.search);
+    if(![...p.keys()].length) return;
+    function txt(id, val){
+      var el = document.getElementById(id);
+      if(el && val) el.textContent = val;
+    }
+    txt('cliente', p.get('cliente'));
+    txt('clienteContacto', p.get('telefono'));
+    var desc = document.getElementById('descuento');
+    if(desc && p.get('descuento') !== null) desc.value = p.get('descuento');
+    var iva = document.getElementById('iva');
+    if(iva && p.get('iva') !== null) iva.value = p.get('iva');
+    // Renglones: concepto/cantidad/precio y concepto2..., concepto3...
+    var tbody = document.getElementById('tbody');
+    if(tbody){
+      var items = [];
+      for(var i = 1; i <= 20; i++){
+        var suf = i === 1 ? '' : String(i);
+        if(p.get('concepto'+suf) || p.get('precio'+suf))
+          items.push({c:p.get('concepto'+suf)||'', n:p.get('cantidad'+suf)||'1', pr:p.get('precio'+suf)||'0'});
+        else if(i > 1) break;
+      }
+      items.forEach(function(it, idx){
+        while(tbody.rows.length <= idx && typeof agregarFila === 'function') agregarFila();
+        var row = tbody.rows[idx];
+        if(!row) return;
+        var descIn = row.querySelector('input[type="text"]');
+        var cantIn = row.querySelector('.cantidad');
+        var precIn = row.querySelector('.precio');
+        if(descIn) descIn.value = it.c;
+        if(cantIn) cantIn.value = it.n;
+        if(precIn) precIn.value = it.pr;
+      });
+    }
+    if(typeof calcularTotales === 'function') calcularTotales();
+    document.dispatchEvent(new Event('input', {bubbles:true}));
+  }
+  if(document.readyState === 'loading')
+    document.addEventListener('DOMContentLoaded', function(){ setTimeout(aplicar, 50); });
+  else setTimeout(aplicar, 50);
+})();
+</script>
+</body>
+</html>
