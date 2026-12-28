@@ -343,7 +343,7 @@
         <div class="scan-icon">🎤️</div>
         <div class="scan-info">
           <h4>Dictado por Voz</h4>
-          <p>Completar campos con comandos de voz</p>
+          <p>Di «agrega una cámara», «agrega 2 cámaras a 1500» o toca un campo y dicta su texto</p>
         </div>
       </div>
     </div>
@@ -639,6 +639,7 @@
       <button class="btn btn-secondary" onclick="toggleCatalog()">📦 Catálogo</button>
       <button class="btn btn-secondary" onclick="startVoiceInputForTable()">🎤️ Dictar Productos</button>
     </div>
+    <div style="font-size:12.5px;color:var(--muted);margin-top:6px">🎤 Puedes decir: «agrega una cámara» · «agrega 2 cámaras a 1500» · «cliente María López» · o toca un campo y dicta el texto para ese campo.</div>
 
     <div class="totals-section">
       <div class="totals-box">
@@ -894,7 +895,7 @@ function showHelp(topic) {
   const helpMessages = {
     samu: "El botón SAMU es tu centro de control. Mantenlo presionado para moverlo, haz clic para abrir el menú radial con todas las funciones.",
     design3d: "Usa el diseño 3D para visualizar proyectos complejos. Puedes agregar muebles, cargar imágenes o usar plantillas predefinidas.",
-    voice: "El dictado por voz funciona mejor en Chrome. Di 'agregar producto [nombre] cantidad [número] precio [número]'",
+    voice: "Di «agrega una cámara», «agrega 2 cámaras a 1500», «cliente María López», «descuento 10» o «guardar». Si tocas un campo y dictas algo que no es comando, se escribe en ese campo.",
     scan: "La digitalización ofrece captura y lectura asistida; revisa los datos detectados antes de aplicarlos a la cotización."
   };
   
@@ -1695,6 +1696,7 @@ let isListening = false;
    mensajes claros en español según el tipo de error, con alternativa
    de dictado del teclado. La función no se quita. */
 async function startVoiceInput() {
+  const campoDestinoVoz = campoEditableVoz();
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
     mostrarNotif('🎤 Tu navegador no trae dictado por voz. Alternativa: toca un campo, abre el teclado y usa su micrófono 🎤 para dictar.', 'warning');
@@ -1736,7 +1738,7 @@ async function startVoiceInput() {
     for (let i = event.resultIndex; i < event.results.length; i++) {
       if (event.results[i].isFinal) finalTranscript += event.results[i][0].transcript;
     }
-    if (finalTranscript) processVoiceCommand(finalTranscript);
+    if (finalTranscript) processVoiceCommand(finalTranscript, campoDestinoVoz);
   };
   recognition.onerror = function(event) {
     console.error('Error en reconocimiento de voz:', event.error);
@@ -1760,78 +1762,259 @@ async function startVoiceInput() {
 }
 
 function startVoiceInputForTable() {
-  mostrarNotif('🎤️ Di "agregar producto [nombre] cantidad [número] precio [número]" o "ayuda" para más comandos', 'info');
+  mostrarNotif('🎤️ Di «agrega una cámara» o «agrega 2 cámaras a 1500»', 'info');
   startVoiceInput();
 }
 
-// COMANDOS DE VOZ EXPANDIDOS
-function processVoiceCommand(transcript) {
-  const lowerTranscript = transcript.toLowerCase();
-  
-  // Comandos expandidos
-  if (lowerTranscript.includes('nueva cotización') || lowerTranscript.includes('reiniciar')) {
-    if (confirm('¿Estás seguro de que quieres reiniciar la cotización actual?')) {
-      reiniciarCotizacion();
+// COMANDOS DE VOZ — lenguaje natural (2026-12-27)
+/* Samo dice «agrega un celular», «agrega una cámara», «agrega 2 cámaras
+   a 1500»: eso debe funcionar sin sintaxis rígida. Si falta cantidad o
+   precio, la fila se agrega igual (1 / $0) y se avisa qué falta.
+   Si hay un campo tocado/seleccionado y lo dictado no es comando, el
+   texto se escribe en ese campo. */
+let ultimoCampoVoz = null;
+document.addEventListener('focusin', function(e){
+  if (esCampoEditableVoz(e.target)) ultimoCampoVoz = e.target;
+});
+function esCampoEditableVoz(el){
+  if (!el || el.disabled || el.readOnly) return false;
+  if (el.isContentEditable) return true;
+  if (el.tagName === 'TEXTAREA') return true;
+  return el.tagName === 'INPUT' && ['text','number','tel','email','search',''].includes((el.type||'text').toLowerCase());
+}
+function campoEditableVoz(){
+  if (esCampoEditableVoz(document.activeElement)) return document.activeElement;
+  if (ultimoCampoVoz && document.contains(ultimoCampoVoz) && esCampoEditableVoz(ultimoCampoVoz)) return ultimoCampoVoz;
+  return null;
+}
+function sinAcentosVoz(t){
+  return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ñ/g,'n');
+}
+const NUMEROS_VOZ = {cero:0,un:1,una:1,uno:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,
+  diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,
+  veinte:20,veintiuno:21,veintiun:21,veintidos:22,veintitres:23,veinticuatro:24,veinticinco:25,veintiseis:26,
+  veintisiete:27,veintiocho:28,veintinueve:29,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,
+  ochenta:80,noventa:90,cien:100,ciento:100,doscientos:200,trescientos:300,cuatrocientos:400,quinientos:500,
+  seiscientos:600,setecientos:700,ochocientos:800,novecientos:900};
+function esTokenNumeroVoz(tok){
+  const t = sinAcentosVoz(tok);
+  return /^\d+(?:[.,]\d+)?$/.test(t) || t in NUMEROS_VOZ || t==='mil' || t==='millon' || t==='millones';
+}
+/* Convierte tokens de número hablado/dígitos a valor. Devuelve null si no es número. */
+function valorNumeroVoz(tokens){
+  if (!tokens || !tokens.length) return null;
+  let total = 0, actual = 0, visto = false;
+  for (const tok of tokens){
+    const t = sinAcentosVoz(tok);
+    if (t === 'y') continue;
+    if (/^\d+(?:[.,]\d+)?$/.test(t)){ actual += parseFloat(t.replace(',','.')); visto = true; continue; }
+    if (t === 'mil'){ actual = (actual || 1) * 1000; total += actual; actual = 0; visto = true; continue; }
+    if (t === 'millon' || t === 'millones'){ actual = (actual || 1) * 1000000; total += actual; actual = 0; visto = true; continue; }
+    if (t in NUMEROS_VOZ){ actual += NUMEROS_VOZ[t]; visto = true; continue; }
+    return null;
+  }
+  return visto ? total + actual : null;
+}
+/* Quita del arreglo la frase numérica que empieza en `desde`; devuelve su valor. */
+function extraerNumeroVoz(tokens, desde){
+  let fin = desde;
+  while (fin < tokens.length && (esTokenNumeroVoz(tokens[fin]) || sinAcentosVoz(tokens[fin])==='y')) fin++;
+  if (fin === desde) return null;
+  const valor = valorNumeroVoz(tokens.slice(desde, fin));
+  if (valor === null) return null;
+  tokens.splice(desde, fin - desde);
+  return valor;
+}
+function parsearAgregarVoz(transcript){
+  let tokens = String(transcript||'').replace(/[¿?¡!.;:]/g,' ').split(/\s+/).filter(Boolean);
+  const norm = () => tokens.map(sinAcentosVoz);
+  // quitar "por favor" inicial/final
+  if (norm()[0]==='por' && norm()[1]==='favor') tokens.splice(0,2);
+  if (norm().slice(-2).join(' ')==='por favor') tokens.splice(-2,2);
+  const verbos = ['agrega','agregar','anade','anadir','pon','poner','mete','incluye','incluir'];
+  if (!verbos.includes(norm()[0])) return null;
+  tokens.shift();
+  if (norm()[0]==='por' && norm()[1]==='favor') tokens.splice(0,2);
+  // "agrega producto cámara..." -> fuera "producto" si sigue un nombre
+  if (norm()[0]==='producto' && tokens.length>1 && !['cantidad','precio'].includes(norm()[1])) tokens.shift();
+
+  let cantidad = null, precio = null;
+  // explícito: cantidad X / precio Y (en cualquier orden)
+  for (let vuelta=0; vuelta<2; vuelta++){
+    let n = norm();
+    let i = n.indexOf('cantidad');
+    if (i>=0 && cantidad===null){ tokens.splice(i,1); cantidad = extraerNumeroVoz(tokens, i); }
+    n = norm();
+    i = n.indexOf('precio');
+    if (i>=0 && precio===null){
+      tokens.splice(i,1);
+      if (norm()[i]==='de') tokens.splice(i,1);
+      precio = extraerNumeroVoz(tokens, i);
+      if (norm()[i]==='pesos') tokens.splice(i,1);
     }
+  }
+  // precio al final: "... a 1500", "... por mil quinientos pesos", "... 1500 pesos"
+  if (precio===null){
+    let n = norm();
+    if (n[n.length-1]==='pesos') tokens.pop(), n = norm();
+    // buscar "a"/"por" seguido solo de número hasta el final
+    for (let i=n.length-1; i>=1; i--){
+      if ((n[i]==='a' || n[i]==='por') && i < n.length-1){
+        const resto = tokens.slice(i+1);
+        const v = valorNumeroVoz(resto);
+        if (v!==null){ precio = v; tokens.splice(i); break; }
+      }
+    }
+    if (precio===null && tokens.length>1){
+      // número pelón al final = precio ("cámara 1500")
+      let i = tokens.length;
+      while (i>1 && (esTokenNumeroVoz(tokens[i-1]) || sinAcentosVoz(tokens[i-1])==='y')) i--;
+      if (i < tokens.length){
+        const v = valorNumeroVoz(tokens.slice(i));
+        // solo si es monto grande o dígitos, para no comerse cantidades chicas
+        if (v!==null && (v>=50 || /^\d/.test(tokens[i]))) { precio = v; tokens.splice(i); }
+      }
+    }
+  }
+  // cantidad al final: "cámara 2" (tras quitar el precio)
+  if (cantidad===null && tokens.length>1){
+    const ultimo = tokens[tokens.length-1];
+    if (/^\d+$/.test(ultimo) && parseInt(ultimo) < 1000){ cantidad = parseInt(ultimo); tokens.pop(); }
+  }
+  // cantidad al principio: "2 cámaras", "dos cámaras", "un celular"
+  if (cantidad===null && tokens.length>1 && esTokenNumeroVoz(tokens[0])){
+    const copia = tokens.slice();
+    const v = extraerNumeroVoz(copia, 0);
+    if (v!==null && copia.length){ cantidad = v; tokens = copia; }
+  }
+  // artículo suelto al principio
+  if (['el','la','los','las','un','una','unos','unas'].includes(norm()[0])) tokens.shift();
+  if (norm()[0]==='producto' && tokens.length>1) tokens.shift();
+  const nombre = tokens.join(' ').trim();
+  if (!nombre) return { nombre:'', cantidad, precio };
+  return { nombre: nombre.charAt(0).toUpperCase() + nombre.slice(1), cantidad, precio };
+}
+function agregarProductoVoz(datos){
+  // reutilizar la fila de ejemplo/vacía si existe; si no, fila nueva
+  let row = Array.from(document.querySelectorAll('#tbody tr')).find(tr=>{
+    const c = tr.querySelector('input[type="text"]');
+    const p = tr.querySelector('.precio');
+    const txt = (c ? c.value : '').trim();
+    return (!txt || txt==='Agrega aquí el equipo, material o servicio') && (!p || !(parseFloat(p.value)>0));
+  });
+  if (!row){ agregarFila(); row = document.querySelector('#tbody tr:last-child'); }
+  const campoConcepto = row.querySelector('input[type="text"]');
+  const campoCantidad = row.querySelector('.cantidad');
+  const campoPrecio = row.querySelector('.precio');
+  campoConcepto.value = datos.nombre;
+  campoCantidad.value = datos.cantidad!=null ? datos.cantidad : 1;
+  campoPrecio.value = datos.precio!=null ? datos.precio : 0;
+  [campoConcepto, campoCantidad, campoPrecio].forEach(el=>{
+    el.dispatchEvent(new Event('input', {bubbles:true}));
+    el.dispatchEvent(new Event('change', {bubbles:true}));
+  });
+  calcularTotales();
+  const faltan = [];
+  if (datos.cantidad==null) faltan.push('la cantidad (puse 1)');
+  if (datos.precio==null) faltan.push('el precio (quedó en $0)');
+  if (faltan.length){
+    mostrarNotif('✅ Agregué «'+datos.nombre+'». Falta '+faltan.join(' y ')+': tócalo en la tabla o vuelve a dictar, ej. «agrega '+datos.nombre.toLowerCase()+' a 1500».', 'warning');
+    if (datos.precio==null && campoPrecio.focus) campoPrecio.focus();
+  } else {
+    mostrarNotif('✅ Agregué '+datos.cantidad+' × «'+datos.nombre+'» a $'+formatearNum(datos.precio), 'success');
+  }
+}
+function escribirEnCampoVoz(campo, texto){
+  const limpio = String(texto||'').trim();
+  if (!campo || !limpio) return false;
+  if (campo.isContentEditable){
+    const actual = campo.textContent.trim();
+    const placeholders = ['Nombre del Cliente','Dirección del cliente','Teléfono / Email','Nombre','Nombre de tu negocio','A qué se dedica tu negocio','Tu WhatsApp','Tu ciudad'];
+    const sel = window.getSelection();
+    const seleccionado = (sel && sel.rangeCount && campo.contains(sel.anchorNode)) ? sel.toString().trim() : '';
+    if (seleccionado && seleccionado === actual){
+      // todo el campo seleccionado (o su texto de ejemplo): reemplazar completo
+      campo.textContent = limpio;
+    } else if (sel && sel.rangeCount && campo.contains(sel.anchorNode) && !sel.isCollapsed){
+      if (!document.execCommand('insertText', false, limpio)) campo.textContent = limpio;
+    } else if (!actual || placeholders.includes(actual)){
+      campo.textContent = limpio;
+    } else {
+      campo.textContent = actual + ' ' + limpio;
+    }
+  } else if ((campo.type||'').toLowerCase() === 'number'){
+    const tokens = limpio.replace(/[¿?¡!.;:]/g,' ').split(/\s+/).filter(Boolean);
+    const v = valorNumeroVoz(tokens);
+    if (v===null){ mostrarNotif('🎤 Ese campo es de número. Di solo el número, ej. «mil quinientos».', 'warning'); return false; }
+    campo.value = v;
+  } else {
+    const actual = campo.value || '';
+    const esEjemplo = actual.trim()==='Agrega aquí el equipo, material o servicio';
+    const ini = campo.selectionStart, fin = campo.selectionEnd;
+    if (esEjemplo || !actual.trim()){
+      campo.value = limpio;
+    } else if (typeof ini==='number' && typeof fin==='number' && fin>ini){
+      campo.value = actual.slice(0,ini) + limpio + actual.slice(fin);
+    } else if (typeof ini==='number'){
+      const antes = actual.slice(0,ini), despues = actual.slice(ini);
+      campo.value = antes + (antes && !antes.endsWith(' ') ? ' ' : '') + limpio + (despues && !despues.startsWith(' ') ? ' ' : '') + despues;
+    } else {
+      campo.value = actual + ' ' + limpio;
+    }
+  }
+  campo.dispatchEvent(new Event('input', {bubbles:true}));
+  campo.dispatchEvent(new Event('change', {bubbles:true}));
+  if (campo.id==='cliente' && typeof syncClienteAceptado==='function') syncClienteAceptado();
+  calcularTotales();
+  mostrarNotif('✅ Escribí: «'+limpio+'»', 'success');
+  return true;
+}
+function processVoiceCommand(transcript, campoDestino) {
+  const texto = String(transcript||'').trim();
+  if (!texto) return;
+  const norm = sinAcentosVoz(texto);
+
+  if (/^(nueva cotizacion|reiniciar)\b/.test(norm)) {
+    if (confirm('¿Estás seguro de que quieres reiniciar la cotización actual?')) reiniciarCotizacion();
     return;
   }
-  
-  // Comando existente para agregar producto
-  if (lowerTranscript.includes('agregar producto') || lowerTranscript.includes('añadir producto')) {
-    const productoMatch = transcript.match(/agregar producto (.+?) cantidad (\d+) precio (\d+)/i) || 
-                         transcript.match(/añadir producto (.+?) cantidad (\d+) precio (\d+)/i);
-    
-    if (productoMatch) {
-      const concepto = productoMatch[1].trim();
-      const cantidad = parseInt(productoMatch[2]);
-      const precio = parseFloat(productoMatch[3]);
-      
-      agregarFila();
-      const newRow = document.querySelector('#tbody tr:last-child');
-      newRow.querySelector('input[type="text"]').value = concepto;
-      newRow.querySelector('.cantidad').value = cantidad;
-      newRow.querySelector('.precio').value = precio;
-      
-      calcularTotales();
-      mostrarNotif(`✅ Producto "${concepto}" agregado`, 'success');
-    }
+  if (/^(ayuda|que puedo hacer)\b/.test(norm)) { showHelp('voice'); return; }
+  if (/^(guardar|salvar)\b/.test(norm)) { guardar(); return; }
+
+  const clienteMatch = texto.match(/^(?:cliente|el cliente es|nombre del cliente)\s+(.+)$/i);
+  if (clienteMatch) {
+    const cliente = clienteMatch[1].trim();
+    document.getElementById('cliente').textContent = cliente;
+    if (typeof syncClienteAceptado==='function') syncClienteAceptado();
+    document.getElementById('cliente').dispatchEvent(new Event('input', {bubbles:true}));
+    mostrarNotif('✅ Cliente establecido: ' + cliente, 'success');
+    return;
   }
-  
-  // Comando para cliente
-  else if (lowerTranscript.includes('cliente')) {
-    const clienteMatch = transcript.match(/cliente (.+)/i);
-    if (clienteMatch) {
-      const cliente = clienteMatch[1].trim();
-      document.getElementById('cliente').textContent = cliente;
-      mostrarNotif(`✅ Cliente establecido: ${cliente}`, 'success');
-    }
-  }
-  
-  // Comando para descuento
-  else if (lowerTranscript.includes('descuento')) {
-    const descuentoMatch = transcript.match(/descuento (\d+)/i);
-    if (descuentoMatch) {
-      const descuento = parseInt(descuentoMatch[1]);
+  const descuentoMatch = norm.match(/^descuento\s+(.+)$/);
+  if (descuentoMatch) {
+    const tokens = descuentoMatch[1].replace(/por\s*ciento|%/g,' ').split(/\s+/).filter(Boolean);
+    const descuento = valorNumeroVoz(tokens);
+    if (descuento!==null) {
       document.getElementById('descuento').value = descuento;
+      document.getElementById('descuento').dispatchEvent(new Event('input', {bubbles:true}));
       calcularTotales();
-      mostrarNotif(`✅ Descuento establecido: ${descuento}%`, 'success');
+      mostrarNotif('✅ Descuento establecido: ' + descuento + '%', 'success');
+      return;
     }
   }
-  
-  // Nuevos comandos
-  else if (lowerTranscript.includes('ayuda') || lowerTranscript.includes('qué puedo hacer')) {
-    showHelp('voice');
+  const datos = parsearAgregarVoz(texto);
+  if (datos) {
+    if (!datos.nombre) {
+      mostrarNotif('🎤 ¿Qué agrego? Di por ejemplo «agrega una cámara» o «agrega 2 cámaras a 1500».', 'info');
+      return;
+    }
+    agregarProductoVoz(datos);
     return;
   }
-  
-  else if (lowerTranscript.includes('guardar') || lowerTranscript.includes('salvar')) {
-    guardar();
-    return;
-  }
-  
-  else {
-    mostrarNotif('No entendí el comando. Intenta decir "agregar producto [nombre] cantidad [número] precio [número]" o "ayuda"', 'info');
-  }
+  // No es comando: si hay campo tocado/seleccionado, escribir ahí
+  const campo = esCampoEditableVoz(campoDestino) ? campoDestino : campoEditableVoz();
+  if (campo && escribirEnCampoVoz(campo, texto)) return;
+  mostrarNotif('🎤 No entendí. Di «agrega una cámara», «agrega 2 cámaras a 1500», «cliente María López», o toca un campo y dicta su texto.', 'info');
 }
 
 // FUNCIÓN PARA REINICIAR COTIZACIÓN
