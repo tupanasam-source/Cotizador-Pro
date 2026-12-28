@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="es">
-<head>
+<head><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0b2a3a"><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");</script>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>Cotizador Pro</title>
@@ -3299,5 +3299,365 @@ addEventListener('load',()=>{if(!localStorage.getItem('cotizador_v2_setup'))abri
   document.getElementById('vpPdf').addEventListener('click',function(){cerrar();window.print();});
 })();
 </script>
+
+<!-- ===== PROYECTOS 2026-12-27: guardar la cotización como proyecto editable y cargarla después =====
+     Pedido de Samo: el PDF no se puede volver a editar. Ahora:
+     - "💾 Guardar proyecto" guarda el estado COMPLETO (cliente, filas, totales,
+       descuento/IVA, negocio, marca de agua, logo, plantilla y folio) en
+       localStorage, con nombre editable (cliente + folio + fecha).
+     - "📂 Proyectos" lista los guardados con Cargar / Eliminar / JSON,
+       y permite Importar un proyecto desde archivo JSON.
+     - "🆕 Nueva" empieza otra cotización en blanco (antes guarda la actual
+       como proyecto si tiene datos, para no perder nada).
+     - Folio: al Guardar proyecto (o Terminar) el folio de ESTA cotización
+       queda fijo en el proyecto y el contador avanza para la siguiente
+       cotización nueva; la pantalla no cambia de folio hasta tocar Nueva.
+       Antes el PDF no avanzaba el folio, por eso se repetía el número. -->
+<style>
+#proyDialog{border:none;border-radius:18px;padding:22px;width:min(94vw,480px);max-height:92vh;overflow:auto;box-shadow:0 18px 50px rgba(0,0,0,.35);font-family:inherit}
+#proyDialog::backdrop{background:rgba(2,6,23,.45)}
+#proyDialog h3{margin:0 0 4px;font-size:21px}
+#proyDialog p.sub{margin:0 0 12px;color:#555;font-size:14px}
+#proyDialog label.cap{display:block;font-weight:700;font-size:13px;margin:10px 0 5px}
+#proyNombre{width:100%;padding:12px;border:1px solid #ccc;border-radius:9px;font:inherit;box-sizing:border-box}
+#proyDialog .row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+#proyDialog button{padding:12px;border-radius:10px;border:1px solid #cbb;cursor:pointer;font:inherit;background:#fff}
+#proyGuardarAqui{flex:1;background:#8b6547;color:#fff;font-weight:700}
+#proyLista{margin-top:16px;display:flex;flex-direction:column;gap:10px}
+.proy-item{border:1px solid #ddd;border-radius:12px;padding:12px;background:#faf7f2}
+.proy-item .proy-nombre{font-weight:700;word-break:break-word}
+.proy-item .proy-meta{font-size:12.5px;color:#666;margin:3px 0 9px}
+.proy-item .proy-acciones{display:flex;gap:8px;flex-wrap:wrap}
+.proy-item .proy-acciones button{flex:1;padding:10px 6px;font-size:14px}
+.proy-item .proy-cargar{background:#8b6547;color:#fff;font-weight:700}
+.proy-vacio{color:#666;font-size:14px;text-align:center;padding:14px 6px}
+@media print{#proyDialog{display:none!important}}
+</style>
+<dialog id="proyDialog" aria-label="Proyectos guardados">
+  <h3>📂 Proyectos</h3>
+  <p class="sub">Guarda esta cotización como proyecto editable y cárgala cuando quieras para seguir editándola. Queda guardada en este teléfono/navegador; el JSON es tu respaldo en archivo.</p>
+  <label class="cap" for="proyNombre">Nombre del proyecto (puedes cambiarlo)</label>
+  <input id="proyNombre" type="text" maxlength="90" autocomplete="off">
+  <div class="row">
+    <button type="button" id="proyGuardarAqui">💾 Guardar proyecto</button>
+    <button type="button" id="proyCerrar">Cerrar</button>
+  </div>
+  <div class="row">
+    <label for="proyImportar" style="flex:1;text-align:center;padding:12px;border-radius:10px;border:1px solid #cbb;cursor:pointer;background:#fff">⬆️ Importar proyecto JSON</label>
+    <input id="proyImportar" type="file" accept=".json,application/json" hidden>
+  </div>
+  <div id="proyLista"></div>
+</dialog>
+<script>
+(function(){
+  var KEY='cotizador_v2_proyectos';
+  var KEY_FOLIO='cotizador_v2_folio_pantalla';
+  var KEY_ACTUAL='cotizador_v2_proyecto_actual';
+  var folioPantalla=null;      // folio de la cotización que se ve en pantalla
+  var proyectoActualId=null;   // proyecto al que pertenece lo de pantalla (si ya se guardó/cargó)
+  try{ proyectoActualId=localStorage.getItem(KEY_ACTUAL)||null; }catch(e){}
+
+  function esc(t){return String(t==null?'':t).replace(/[&<>\"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]})}
+  function folioTexto(n){return (typeof APP!=='undefined'&&APP.prefix?APP.prefix:'COT-')+String(n).padStart(5,'0')}
+  function leerProyectos(){
+    try{var p=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(p)?p:[]}catch(e){return[]}
+  }
+  function escribirProyectos(p){localStorage.setItem(KEY,JSON.stringify(p))}
+
+  /* ---------- folio: pantalla vs siguiente ---------- */
+  function pintarFolio(){
+    var el=document.getElementById('folio');
+    if(el&&folioPantalla!=null)el.textContent=folioTexto(folioPantalla);
+  }
+  // updateFolio original pintaba APP.numeroActual; ahora APP.numeroActual es
+  // el folio de la SIGUIENTE cotización nueva y folioPantalla el de esta.
+  window.updateFolio=function(){pintarFolio()};
+  function avanzarFolioParaSiguiente(){
+    if(folioPantalla==null)folioPantalla=(typeof APP!=='undefined'&&APP.numeroActual)||100;
+    if(typeof APP!=='undefined')APP.numeroActual=Math.max(APP.numeroActual||0,folioPantalla+1);
+    try{
+      localStorage.setItem(KEY_FOLIO,String(folioPantalla));
+      if(typeof APP!=='undefined')localStorage.setItem('cotizador_v2_state',JSON.stringify(APP));
+    }catch(e){}
+    pintarFolio();
+  }
+  function initFolio(){
+    var guardado=null;
+    try{guardado=parseInt(localStorage.getItem(KEY_FOLIO),10)}catch(e){}
+    if(guardado&&guardado>0)folioPantalla=guardado;
+    else folioPantalla=(typeof APP!=='undefined'&&APP.numeroActual)||100;
+    if(typeof APP!=='undefined'&&(!APP.numeroActual||APP.numeroActual<folioPantalla))APP.numeroActual=folioPantalla;
+    pintarFolio();
+  }
+
+  /* ---------- capturar / restaurar estado completo ---------- */
+  function clienteActual(){
+    var c=document.getElementById('cliente');
+    var t=c?c.textContent.trim():'';
+    return (t&&t!=='Nombre del Cliente')?t:'';
+  }
+  function hayDatos(){
+    if(clienteActual())return true;
+    var filas=document.querySelectorAll('#tbody tr');
+    for(var i=0;i<filas.length;i++){
+      var d=filas[i].cells[0]&&filas[i].cells[0].querySelector('input');
+      var p=filas[i].cells[2]&&filas[i].cells[2].querySelector('input');
+      var desc=d?d.value.trim():'';
+      if(desc&&desc!=='Agrega aquí el equipo, material o servicio'&&desc!=='Descripción')return true;
+      if(p&&parseFloat(p.value)>0)return true;
+    }
+    return false;
+  }
+  function nombreSugerido(){
+    var fecha=new Date().toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'});
+    return (clienteActual()||'Sin cliente')+' · '+folioTexto(folioPantalla)+' · '+fecha;
+  }
+  function capturarProyecto(nombre){
+    if(typeof calcularTotales==='function')calcularTotales();
+    var estado=(typeof captureQuoteForm==='function')?captureQuoteForm():{};
+    var totalEl=document.getElementById('total');
+    return {
+      id:proyectoActualId||('proy-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7)),
+      nombre:nombre||nombreSugerido(),
+      folio:folioTexto(folioPantalla),
+      numero:folioPantalla,
+      cliente:clienteActual(),
+      total:totalEl?totalEl.textContent.trim():'',
+      guardadoEl:new Date().toISOString(),
+      estado:estado,
+      extras:{
+        watermark:localStorage.getItem('cotizador_v2_watermark'),
+        logo:localStorage.getItem('cotizador_v2_logo'),
+        template:localStorage.getItem('cotizador_v2_template')
+      }
+    };
+  }
+  function guardarProyecto(nombre,automatico){
+    if(folioPantalla==null)initFolio();
+    var proyectos=leerProyectos();
+    var proyecto=capturarProyecto(nombre);
+    var idx=-1;
+    for(var i=0;i<proyectos.length;i++)if(proyectos[i].id===proyecto.id)idx=i;
+    var esNuevo=idx<0;
+    if(esNuevo)proyectos.unshift(proyecto);else proyectos[idx]=proyecto;
+    try{escribirProyectos(proyectos);}
+    catch(e){
+      if(typeof mostrarNotif==='function')mostrarNotif('⚠️ No cupo en el navegador. Exporta proyectos viejos a JSON y elimínalos.','warning');
+      return null;
+    }
+    proyectoActualId=proyecto.id;
+    try{localStorage.setItem(KEY_ACTUAL,proyectoActualId)}catch(e){}
+    if(esNuevo&&typeof LICENSE!=='undefined'&&LICENSE.registrarUso)LICENSE.registrarUso();
+    avanzarFolioParaSiguiente();
+    if(typeof autosaveQuote==='function')autosaveQuote();
+    if(typeof mostrarNotif==='function')mostrarNotif(
+      '💾 Proyecto guardado: '+proyecto.nombre+'. Para otro cliente toca 🆕 Nueva (folio '+folioTexto(APP.numeroActual)+').','success');
+    return proyecto;
+  }
+  function renderMarcaAgua(cfgStr){
+    var layer=document.getElementById('wmLayer');
+    if(!layer)return;
+    var cfg=null;
+    try{cfg=JSON.parse(cfgStr||'null')}catch(e){}
+    if(!cfg||!cfg.texto){layer.innerHTML='';return;}
+    var style='font-size:'+(cfg.tam||90)+'px;opacity:'+((cfg.opa||10)/100)+';transform:rotate('+(cfg.rot||0)+'deg)';
+    if(cfg.modo==='repetida'){
+      var spans='';for(var i=0;i<24;i++)spans+='<span style="'+style+'">'+esc(cfg.texto)+'</span>';
+      layer.innerHTML='<div class="wm-grid">'+spans+'</div>';
+    }else{
+      var pos={'centro':'left:50%;top:50%;translate:-50% -50%','abajo-derecha':'right:24px;bottom:70px',
+        'arriba-izquierda':'left:24px;top:90px','abajo-centro':'left:50%;bottom:70px;translate:-50% 0',
+        'arriba-centro':'left:50%;top:90px;translate:-50% 0'}[cfg.pos]||'left:50%;top:50%;translate:-50% -50%';
+      layer.innerHTML='<div class="wm-one" style="'+pos+';'+style+'">'+esc(cfg.texto)+'</div>';
+    }
+  }
+  function cargarProyecto(proyecto){
+    if(!proyecto||!proyecto.estado)return false;
+    var siguienteAntes=(typeof APP!=='undefined'&&APP.numeroActual)||0;
+    var catalogoAntes=typeof APP!=='undefined'?APP.catalog:null;
+    var disenosAntes=typeof APP!=='undefined'?APP.designs:null;
+    try{localStorage.setItem('cotizador_v2_autosave',JSON.stringify(proyecto.estado));}catch(e){}
+    if(typeof restoreQuoteForm==='function')restoreQuoteForm();
+    // El catálogo/diseños son globales: no retroceden al cargar un proyecto viejo.
+    if(typeof APP!=='undefined'){
+      if(catalogoAntes)APP.catalog=catalogoAntes;
+      if(disenosAntes)APP.designs=disenosAntes;
+      APP.numeroActual=Math.max(siguienteAntes,proyecto.numero+1,
+        (proyecto.estado.appState&&proyecto.estado.appState.numeroActual)||0);
+    }
+    folioPantalla=proyecto.numero;
+    proyectoActualId=proyecto.id;
+    try{
+      localStorage.setItem(KEY_FOLIO,String(folioPantalla));
+      localStorage.setItem(KEY_ACTUAL,proyectoActualId);
+    }catch(e){}
+    var ex=proyecto.extras||{};
+    try{
+      if(ex.watermark!=null)localStorage.setItem('cotizador_v2_watermark',ex.watermark);
+      if(ex.logo!=null)localStorage.setItem('cotizador_v2_logo',ex.logo);
+      if(ex.template!=null)localStorage.setItem('cotizador_v2_template',ex.template);
+    }catch(e){}
+    renderMarcaAgua(ex.watermark);
+    var img=document.getElementById('logoImg');
+    if(img&&ex.logo){img.src=ex.logo;img.style.display='block';}
+    if(ex.template&&typeof applyTemplate==='function'){try{applyTemplate(ex.template)}catch(e){}}
+    var fecha=document.getElementById('fecha');
+    if(fecha)fecha.textContent=new Date().toLocaleDateString('es-MX',{year:'numeric',month:'long',day:'numeric'});
+    pintarFolio();
+    if(typeof calcularTotales==='function')calcularTotales();
+    if(typeof renderCatalog==='function')renderCatalog();
+    if(typeof updateStats==='function')updateStats();
+    if(typeof autosaveQuote==='function')autosaveQuote();
+    if(typeof mostrarNotif==='function')mostrarNotif('📂 Proyecto cargado: '+proyecto.nombre+'. Sigue editando donde ibas.','success');
+    return true;
+  }
+
+  /* ---------- nueva cotización ---------- */
+  function nuevaCotizacion(){
+    if(hayDatos())guardarProyecto(null,true); // no perder nada: se guarda antes de limpiar
+    if(typeof APP!=='undefined'&&APP.numeroActual)folioPantalla=APP.numeroActual;
+    proyectoActualId=null;
+    try{localStorage.removeItem(KEY_ACTUAL);localStorage.setItem(KEY_FOLIO,String(folioPantalla));}catch(e){}
+    ['cliente','clienteDireccion','clienteContacto','atendidoPor','clienteAceptado'].forEach(function(id){
+      var el=document.getElementById(id);if(el)el.innerHTML='';
+    });
+    var tbody=document.getElementById('tbody');
+    if(tbody)tbody.innerHTML='<tr><td><input type="text" placeholder="Descripción"></td>'+
+      '<td><input type="number" class="cantidad" value="1" min="1"></td>'+
+      '<td><input type="number" class="precio" value="0" min="0" step="0.01"></td>'+
+      '<td style="text-align:center"><input type="checkbox" class="iva" checked></td>'+
+      '<td class="row-total">$0.00</td></tr>';
+    var desc=document.getElementById('descuento');if(desc)desc.value=0;
+    var iva=document.getElementById('iva');if(iva)iva.value=16;
+    var fecha=document.getElementById('fecha');
+    if(fecha)fecha.textContent=new Date().toLocaleDateString('es-MX',{year:'numeric',month:'long',day:'numeric'});
+    pintarFolio();
+    if(typeof calcularTotales==='function')calcularTotales();
+    if(typeof autosaveQuote==='function')autosaveQuote();
+    if(typeof mostrarNotif==='function')mostrarNotif('🆕 Cotización nueva '+folioTexto(folioPantalla)+'. La anterior quedó en 📂 Proyectos.','success');
+    var c=document.getElementById('cliente');if(c)c.focus();
+  }
+
+  /* ---------- exportar / importar JSON ---------- */
+  function exportarProyecto(proyecto){
+    var datos={app:'CotizadorPro',tipo:'proyecto',version:1,exportadoEl:new Date().toISOString(),proyecto:proyecto};
+    var blob=new Blob([JSON.stringify(datos,null,2)],{type:'application/json'});
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download='proyecto-'+proyecto.folio+'-'+(proyecto.cliente||'sin-cliente').replace(/[^\wáéíóúñ -]/gi,'').trim().replace(/\s+/g,'-')+'.json';
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+    if(typeof mostrarNotif==='function')mostrarNotif('⬇️ Proyecto exportado a JSON (respaldo en archivo).','success');
+  }
+  function importarProyecto(archivo){
+    if(!archivo)return;
+    archivo.text().then(function(texto){
+      var datos=JSON.parse(texto);
+      var proyecto=datos&&datos.tipo==='proyecto'?datos.proyecto:datos;
+      if(!proyecto||!proyecto.estado||!proyecto.numero)throw new Error('formato');
+      var proyectos=leerProyectos();
+      if(proyectos.some(function(p){return p.id===proyecto.id}))
+        proyecto.id='proy-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);
+      proyectos.unshift(proyecto);
+      escribirProyectos(proyectos);
+      renderLista();
+      cargarProyecto(proyecto);
+      cerrarDialogo();
+    }).catch(function(){
+      if(typeof mostrarNotif==='function')mostrarNotif('⚠️ Ese archivo no es un proyecto del cotizador.','warning');
+    });
+  }
+
+  /* ---------- diálogo / lista ---------- */
+  var dlg=document.getElementById('proyDialog');
+  function renderLista(){
+    var lista=document.getElementById('proyLista');
+    var proyectos=leerProyectos();
+    if(!proyectos.length){
+      lista.innerHTML='<div class="proy-vacio">Todavía no hay proyectos guardados.<br>Escribe un nombre arriba y toca 💾 Guardar proyecto.</div>';
+      return;
+    }
+    lista.innerHTML=proyectos.map(function(p){
+      var fecha=p.guardadoEl?new Date(p.guardadoEl).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'';
+      return '<div class="proy-item" data-id="'+esc(p.id)+'">'+
+        '<div class="proy-nombre">'+esc(p.nombre)+'</div>'+
+        '<div class="proy-meta">'+esc(p.folio)+' · Total $'+esc(p.total||'0.00')+' · Guardado '+esc(fecha)+'</div>'+
+        '<div class="proy-acciones">'+
+        '<button type="button" class="proy-cargar" data-accion="cargar">📂 Cargar</button>'+
+        '<button type="button" data-accion="exportar">⬇️ JSON</button>'+
+        '<button type="button" data-accion="eliminar">🗑️ Eliminar</button>'+
+        '</div></div>';
+    }).join('');
+  }
+  function abrirDialogo(){
+    if(folioPantalla==null)initFolio();
+    var input=document.getElementById('proyNombre');
+    var actual=leerProyectos().filter(function(p){return p.id===proyectoActualId})[0];
+    input.value=actual?actual.nombre:nombreSugerido();
+    renderLista();
+    if(!dlg.open)dlg.showModal();
+  }
+  function cerrarDialogo(){if(dlg.open)dlg.close();}
+  document.getElementById('proyGuardarAqui').addEventListener('click',function(){
+    var nombre=document.getElementById('proyNombre').value.trim()||nombreSugerido();
+    if(guardarProyecto(nombre,false)){renderLista();cerrarDialogo();}
+  });
+  document.getElementById('proyCerrar').addEventListener('click',cerrarDialogo);
+  document.getElementById('proyImportar').addEventListener('change',function(e){
+    importarProyecto(e.target.files&&e.target.files[0]);e.target.value='';
+  });
+  document.getElementById('proyLista').addEventListener('click',function(e){
+    var btn=e.target.closest('button[data-accion]');if(!btn)return;
+    var item=btn.closest('.proy-item');var id=item&&item.dataset.id;
+    var proyectos=leerProyectos();
+    var proyecto=proyectos.filter(function(p){return p.id===id})[0];
+    if(!proyecto)return;
+    if(btn.dataset.accion==='cargar'){if(cargarProyecto(proyecto))cerrarDialogo();}
+    else if(btn.dataset.accion==='exportar'){exportarProyecto(proyecto);}
+    else if(btn.dataset.accion==='eliminar'){
+      if(!confirm('¿Eliminar el proyecto "'+proyecto.nombre+'"?'))return;
+      escribirProyectos(proyectos.filter(function(p){return p.id!==id}));
+      if(proyectoActualId===id){proyectoActualId=null;try{localStorage.removeItem(KEY_ACTUAL)}catch(err){}}
+      renderLista();
+      if(typeof mostrarNotif==='function')mostrarNotif('🗑️ Proyecto eliminado.','success');
+    }
+  });
+
+  /* ---------- guardar() / Terminar / voz: guardan proyecto y avanzan folio ---------- */
+  window.guardar=function(){
+    if(hayDatos()){guardarProyecto(null,true);}
+    else{
+      avanzarFolioParaSiguiente();
+      if(typeof mostrarNotif==='function')mostrarNotif('✅ Guardado. La siguiente cotización nueva será '+folioTexto(APP.numeroActual)+'.','success');
+    }
+    if(typeof updateStats==='function')updateStats();
+  };
+  window.guardarProyectoActual=function(){abrirDialogo();};
+  window.abrirProyectos=function(){abrirDialogo();};
+  window.nuevaCotizacion=nuevaCotizacion;
+
+  /* ---------- botones en la barra principal ---------- */
+  function inyectarBotones(){
+    var toolbar=document.querySelector('.toolbar');
+    if(!toolbar||document.getElementById('btnGuardarProyecto'))return;
+    // El botón "💾 Guardar" de antes solo avanzaba el folio: ahora guarda proyecto.
+    var viejo=toolbar.querySelector('button[onclick="guardar()"]');
+    if(viejo){viejo.textContent='💾 Guardar proyecto';viejo.id='btnGuardarProyecto';viejo.onclick=function(){abrirDialogo()};}
+    var btnProyectos=document.createElement('button');
+    btnProyectos.className='btn btn-secondary';btnProyectos.id='btnProyectos';
+    btnProyectos.textContent='📂 Proyectos';btnProyectos.onclick=function(){abrirDialogo()};
+    var btnNueva=document.createElement('button');
+    btnNueva.className='btn btn-secondary';btnNueva.id='btnNuevaCotizacion';
+    btnNueva.textContent='🆕 Nueva';btnNueva.onclick=function(){nuevaCotizacion()};
+    if(viejo){viejo.after(btnProyectos);btnProyectos.after(btnNueva);}
+    else{toolbar.appendChild(btnProyectos);toolbar.appendChild(btnNueva);}
+  }
+  inyectarBotones();
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(initFolio,200)});
+  else setTimeout(initFolio,200);
+  window.addEventListener('load',function(){setTimeout(initFolio,300)});
+})();
+</script>
+
 </body>
 </html>
